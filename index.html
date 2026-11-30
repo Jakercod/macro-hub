@@ -1,0 +1,1145 @@
+<!DOCTYPE html>
+<html lang="en-GB" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b1120" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <title>MacroHub — Precision Nutrition &amp; Muscle Tracker</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+  <link rel="apple-touch-icon" href="./icon.svg" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+
+  <!-- Clean Minimal Header -->
+  <header class="app-header">
+    <div class="brand">
+      <div class="brand-mark">M</div>
+      <div class="brand-copy">
+        <span class="brand-name">MacroHub</span>
+        <span id="headerGoalTag" class="brand-tag">Steady Bulk</span>
+      </div>
+    </div>
+
+    <div class="header-actions">
+      <span id="onlineStatus" class="status-dot-pill" title="Connection status">
+        <span class="dot"></span>
+        <span id="onlineStatusText">Offline Ready</span>
+      </span>
+      <button class="icon-btn" id="btnOpenProfile" title="My Stats &amp; Goals" aria-label="My Stats and Goals">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+      </button>
+      <button class="icon-btn" id="btnOpenSettings" title="Settings, APIs &amp; Backup" aria-label="Settings and Backup">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- Navigation -->
+  <nav class="app-nav" aria-label="Primary Navigation">
+    <button class="nav-btn active" data-tab="today">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+      <span>Today</span>
+    </button>
+    <button class="nav-btn" data-tab="foods">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/></svg>
+      <span>Foods</span>
+    </button>
+    <button class="nav-btn" data-tab="week">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+      <span>Plan</span>
+    </button>
+    <button class="nav-btn" data-tab="insights">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg>
+      <span>Insights</span>
+    </button>
+  </nav>
+
+  <!-- Main Workspace -->
+  <main class="app-main">
+
+    <!-- ==================== TAB 1: TODAY ==================== -->
+    <section id="tab-today" class="tab-view active">
+      <div id="nonTodayBanner" class="date-banner" style="display:none;">
+        <span id="nonTodayText">Viewing past date</span>
+        <button class="btn btn-sm btn-primary" id="btnBackToToday">Back to Today</button>
+      </div>
+
+      <!-- Hero Nutrition Summary Card -->
+      <section class="card hero-card">
+        <div class="card-head">
+          <div>
+            <h1 class="hero-title" id="todayHeading">Today</h1>
+            <p class="card-sub" id="todaySubheading"></p>
+          </div>
+          <div class="btn-group">
+            <button class="btn btn-sm btn-ghost" id="btnLoadPlannedDay" title="Log all meals planned for this weekday">Load Plan</button>
+            <button class="btn btn-sm btn-soft" id="btnEditGoalsInline">My Goals</button>
+          </div>
+        </div>
+
+        <div id="deficitContainer"></div>
+
+        <!-- Hydration Tracker -->
+        <div class="hydration-strip" id="hydrationStrip">
+          <div class="flex-between mb-6">
+            <div class="flex-gap">
+              <span class="small-strong">Hydration</span>
+              <span id="waterText" class="small accent-text">0 / 3,000 ml</span>
+            </div>
+            <label class="morning-water-toggle">
+              <input type="checkbox" id="ciMorningWater" />
+              <span>Morning 500 ml</span>
+            </label>
+          </div>
+          <div class="bar-track mb-8">
+            <div id="waterBarFill" class="bar-fill" style="width:0%; background:var(--carb);"></div>
+          </div>
+          <div class="flex-between">
+            <span id="waterTargetTag" class="small muted">Rest target: 3,000 ml</span>
+            <div class="btn-group">
+              <button type="button" class="btn btn-xs btn-ghost" id="btnWaterSub250">-250</button>
+              <button type="button" class="btn btn-xs btn-soft" id="btnWaterAdd250">+250 ml</button>
+              <button type="button" class="btn btn-xs btn-primary" id="btnWaterAdd500">+500 ml</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Daily Supplements Strip -->
+        <div class="supps-strip" id="suppsStrip">
+          <label class="supp-pill">
+            <input type="checkbox" id="ciSuppCreatine" />
+            <span id="lblSuppCreatine">Creatine (5g)</span>
+          </label>
+          <label class="supp-pill">
+            <input type="checkbox" id="ciSuppVitD" />
+            <span id="lblSuppVitD">Vit D (25µg)</span>
+          </label>
+          <label class="supp-pill">
+            <input type="checkbox" id="ciSuppOmega3" />
+            <span id="lblSuppOmega3">Omega-3 (1g)</span>
+          </label>
+        </div>
+
+        <!-- Athlete Check-In Strip (Weight, Weekly Waist, Activity, Caffeine, Split Readiness/Energy) -->
+        <div class="checkin-block" id="checkinStrip">
+          <div class="checkin-top-row">
+            <div class="checkin-item">
+              <label for="ciWeight">Weight (kg)</label>
+              <input type="number" id="ciWeight" class="mini-input" step="0.1" min="30" max="250" placeholder="58.0" />
+            </div>
+            <div class="checkin-item">
+              <div class="flex-between" style="gap:4px;">
+                <label for="ciWaist" style="margin-bottom:4px;">Waist (cm)</label>
+                <span id="waistWeeklyBadge" class="badge badge-warn" style="display:none; font-size:9px; padding:1px 5px;">Weekly</span>
+              </div>
+              <input type="number" id="ciWaist" class="mini-input" step="0.5" min="45" max="180" placeholder="Optional" />
+            </div>
+            <div class="checkin-item checkin-sleep-link">
+              <label>Zepp Sleep</label>
+              <button type="button" class="btn btn-sm btn-ghost btn-block" id="btnOpenSleepSyncFromToday" style="height:36px; min-height:36px; font-size:12px;">
+                <span id="ciSleepSummary">Sync Watch &rarr;</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="checkin-tags-row">
+            <div class="checkin-item">
+              <label>Training Today</label>
+              <div class="compact-pills" id="ciActivityGroup" role="group" aria-label="Activity tag">
+                <button type="button" class="c-pill active" data-activity="Rest">Rest</button>
+                <button type="button" class="c-pill" data-activity="Gym">Gym</button>
+                <button type="button" class="c-pill" data-activity="Hockey">Hockey</button>
+                <button type="button" class="c-pill" data-activity="Both">Both</button>
+              </div>
+            </div>
+            <div class="checkin-item">
+              <label>Caffeine Cutoff</label>
+              <div class="compact-pills" id="ciCaffeineGroup" role="group" aria-label="Caffeine cutoff">
+                <button type="button" class="c-pill active" data-caffeine="None">None</button>
+                <button type="button" class="c-pill" data-caffeine="Before 2pm">&lt; 2pm</button>
+                <button type="button" class="c-pill" data-caffeine="After 2pm">&gt; 2pm</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="checkin-energy-row">
+            <div class="checkin-item">
+              <label>Morning Readiness (1–5)</label>
+              <div class="energy-pills" id="ciMorningReadinessGroup" role="group" aria-label="Morning readiness 1 to 5">
+                <button type="button" class="e-pill" data-mr="1">1</button>
+                <button type="button" class="e-pill" data-mr="2">2</button>
+                <button type="button" class="e-pill" data-mr="3">3</button>
+                <button type="button" class="e-pill" data-mr="4">4</button>
+                <button type="button" class="e-pill" data-mr="5">5</button>
+              </div>
+            </div>
+            <div class="checkin-item">
+              <label>Overall Energy (1–5)</label>
+              <div class="energy-pills" id="ciDailyEnergyGroup" role="group" aria-label="Overall energy 1 to 5">
+                <button type="button" class="e-pill" data-de="1">1</button>
+                <button type="button" class="e-pill" data-de="2">2</button>
+                <button type="button" class="e-pill" data-de="3">3</button>
+                <button type="button" class="e-pill" data-de="4">4</button>
+                <button type="button" class="e-pill" data-de="5">5</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Quick Capture Action Bar -->
+        <div class="action-bar">
+          <button class="action-tile primary" id="btnQuickSnap">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>
+            <span>Photo / OCR</span>
+          </button>
+          <button class="action-tile" id="btnQuickBarcode">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 5v14"/><path d="M8 5v14"/><path d="M12 5v14"/><path d="M17 5v14"/><path d="M21 5v14"/></svg>
+            <span>Barcode</span>
+          </button>
+          <button class="action-tile" id="btnOpenQuickAdd">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            <span>Manual</span>
+          </button>
+        </div>
+      </section>
+
+      <div class="desktop-split">
+        <!-- Left Column: Quick Log + Grouped Today's Entries -->
+        <div>
+          <section class="card">
+            <div class="card-head">
+              <div>
+                <h2 class="card-title">One-Tap Log</h2>
+                <p class="card-sub">Choose portion size, then tap to log with auto-timestamp</p>
+              </div>
+              <div class="segmented" id="quickMultGroup" role="group" aria-label="Portion multiplier">
+                <button class="seg-btn" data-mult="0.5">0.5x</button>
+                <button class="seg-btn active" data-mult="1">1x</button>
+                <button class="seg-btn" data-mult="1.5">1.5x</button>
+                <button class="seg-btn" data-mult="2">2x</button>
+              </div>
+            </div>
+
+            <div class="toolbar-row">
+              <input type="search" id="quickSearch" class="input" placeholder="Search saved meals or fixes..." />
+              <div class="pill-row" id="quickFilterPills">
+                <button class="pill active" data-qfilter="all">All</button>
+                <button class="pill" data-qfilter="meals">Meals</button>
+                <button class="pill" data-qfilter="pantry">Fixes</button>
+              </div>
+            </div>
+
+            <div id="quickLogGrid" class="quick-list"></div>
+          </section>
+
+          <section class="card">
+            <div class="card-head">
+              <div class="flex-gap">
+                <h2 class="card-title">Logged Today</h2>
+                <span id="logCountBadge" class="badge badge-accent">0</span>
+              </div>
+              <button class="btn btn-xs btn-danger" id="btnClearDay" style="display:none;">Clear Day</button>
+            </div>
+            <div id="todayLogList" class="slot-log-stack"></div>
+          </section>
+        </div>
+
+        <!-- Right Column: Fill the Gap + Live Health Pulse -->
+        <div>
+          <section class="card">
+            <div class="card-head">
+              <div>
+                <h2 class="card-title">Fill the Gap</h2>
+                <p class="card-sub" id="gapSubtitle">Closes calories &amp; protein, breaking ties by missing micronutrients</p>
+              </div>
+            </div>
+            <div id="gapContainer"></div>
+          </section>
+
+          <section class="card" id="todayHealthPulseCard">
+            <div class="card-head">
+              <div>
+                <h2 class="card-title">Energy &amp; Health Pulse</h2>
+                <p class="card-sub">7-day rolling intake + meal timing flags</p>
+              </div>
+              <button class="btn btn-xs btn-soft" id="btnJumpToAudit">Full Audit &rarr;</button>
+            </div>
+            <div id="todayHealthPulse"></div>
+          </section>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 2: FOODS & VERIFIED LOOKUP ==================== -->
+    <section id="tab-foods" class="tab-view">
+      <div class="subnav-bar">
+        <div class="pill-row" id="foodsSubNav">
+          <button class="pill active" data-sub="meals">Saved Meals</button>
+          <button class="pill" data-sub="pantry">Pantry Fixes</button>
+          <button class="pill" data-sub="lookup">Verified Lookup</button>
+        </div>
+        <button class="btn btn-sm btn-primary" id="btnNewMeal">+ New Meal</button>
+      </div>
+
+      <div id="foodsLibraryView">
+        <section class="card">
+          <div class="toolbar-row">
+            <input type="search" id="librarySearch" class="input" placeholder="Search meals, ingredients, or fixes..." />
+            <span class="small muted" id="libraryCount"></span>
+          </div>
+          <div id="mealsLibraryList"></div>
+        </section>
+      </div>
+
+      <div id="foodsLookupView" style="display:none;">
+        <section class="card">
+          <div class="card-head">
+            <div>
+              <h2 class="card-title">Verified Food Databases</h2>
+              <p class="card-sub">Exact macros &amp; micronutrients — never guessed from memory</p>
+            </div>
+            <div class="segmented" id="lookupSourceGroup">
+              <button class="seg-btn active" data-source="cofid">UK Offline</button>
+              <button class="seg-btn" data-source="off">UK Packs</button>
+              <button class="seg-btn" data-source="usda">USDA Micros</button>
+            </div>
+          </div>
+
+          <div class="flex-gap mb-10">
+            <input type="search" id="lookupQuery" class="input" placeholder="Search UK whole foods (works 100% offline)..." style="flex:1; min-width:200px;" />
+            <button class="btn btn-primary" id="btnRunLookup">Search</button>
+          </div>
+          <p class="small muted mb-10" id="lookupHint">
+            Searching built-in UK CoFID whole-food database (macros + 13 key micronutrients, 100% offline).
+          </p>
+
+          <div id="lookupStatus"></div>
+          <div id="lookupResults"></div>
+        </section>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: PLAN & SHOPPING ==================== -->
+    <section id="tab-week" class="tab-view">
+      <div class="subnav-bar">
+        <div class="pill-row" id="weekSubNav">
+          <button class="pill active" data-wsub="planner">7-Day Plan</button>
+          <button class="pill" data-wsub="shop">Shopping List <span id="shopBadgeCount"></span></button>
+        </div>
+        <div class="btn-group">
+          <button class="btn btn-sm btn-ai" id="btnCoachWeek">AI Coach</button>
+          <button class="btn btn-sm btn-ghost" id="btnOpenCopyDay">Copy Day</button>
+          <button class="btn btn-sm btn-soft" id="btnOpenTemplates">Templates</button>
+        </div>
+      </div>
+
+      <section class="card">
+        <div id="weekSummaryBar" class="kpi-grid"></div>
+        <div id="weekCoachOutput"></div>
+      </section>
+
+      <div id="weekPlannerView"></div>
+
+      <div id="weekShopView" style="display:none;">
+        <section class="card">
+          <div class="card-head">
+            <div>
+              <h2 class="card-title">UK Supermarket List</h2>
+              <p class="card-sub">Merged from planned meals &amp; grouped by aisle</p>
+            </div>
+            <div class="btn-group">
+              <button class="btn btn-sm btn-primary" id="btnCopyShopList">Copy Text</button>
+              <button class="btn btn-sm btn-ghost" id="btnToggleHideChecked">Hide Checked</button>
+              <button class="btn btn-sm btn-danger" id="btnUncheckAll">Reset</button>
+            </div>
+          </div>
+          <div id="shoppingListContainer"></div>
+        </section>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 4: INSIGHTS, HEALTH & ADAPTIVE TDEE ==================== -->
+    <section id="tab-insights" class="tab-view">
+      <div class="subnav-bar">
+        <div class="pill-row" id="insightsSubNav">
+          <button class="pill active" data-isub="audit">Nutrient Health</button>
+          <button class="pill" data-isub="trends">Stats &amp; TDEE</button>
+          <button class="pill" data-isub="days">Past Days</button>
+        </div>
+        <div class="btn-group">
+          <button class="btn btn-sm btn-soft" id="btnOpenSleepSync">Zepp Sleep</button>
+          <div class="segmented" id="insightsRangeGroup">
+            <button class="seg-btn active" data-range="7">7d</button>
+            <button class="seg-btn" data-range="14">14d</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Sub-View A: Rolling Nutrient Health Audit -->
+      <div id="insightsAuditView">
+        <section class="card">
+          <div class="card-head">
+            <div>
+              <h2 class="card-title">Rolling Nutrient Audit</h2>
+              <p class="card-sub" id="auditSubtitle">Athlete targets + ticked supplements included automatically</p>
+            </div>
+            <button class="btn btn-sm btn-ai" id="btnCoachInsights">AI Coach</button>
+          </div>
+          <div id="insightsCoachOutput"></div>
+          <div id="auditSummaryStrip" class="kpi-grid mt-10"></div>
+        </section>
+
+        <section class="card">
+          <h3 class="section-label">Macronutrients &amp; Bulk Balance</h3>
+          <div id="macroAuditGrid" class="nutrient-grid"></div>
+        </section>
+
+        <section class="card">
+          <h3 class="section-label">Athlete Energy, Recovery &amp; Electrolyte Targets</h3>
+          <div id="microAuditGrid" class="nutrient-grid"></div>
+          <p class="disclaimer-note mt-12">
+            Diet logs estimate nutritional intake, not clinical blood levels. If you experience persistent fatigue or low energy despite hitting calories, hydration, and sleep, speak with your NHS GP for routine blood checks (ferritin/iron, B12, folate, vitamin D, thyroid).
+          </p>
+        </section>
+      </div>
+
+      <!-- Sub-View B: Adaptive TDEE, Morning Readiness Drivers & Charts -->
+      <div id="insightsTrendsView" style="display:none;">
+        <section class="card">
+          <div class="card-head">
+            <div>
+              <h2 class="card-title">Adaptive TDEE (EWMA Spike-Filtered)</h2>
+              <p class="card-sub">Dampens water-weight spikes &amp; caps step changes to &plusmn;200 kcal</p>
+            </div>
+            <div class="btn-group">
+              <button class="btn btn-sm btn-ghost" id="btnResetTdeeBaseline" title="Ignore weigh-ins before today (e.g. starting creatine)">Reset Baseline</button>
+              <button class="btn btn-sm btn-soft" id="btnOpenProfileFromTrends">My Stats</button>
+            </div>
+          </div>
+          <div id="adaptiveTdeeContainer"></div>
+        </section>
+
+        <!-- Morning Readiness Drivers & Sleep Consistency -->
+        <section class="card">
+          <div class="card-head">
+            <div>
+              <h2 class="card-title">Morning Readiness Drivers</h2>
+              <p class="card-sub">Correlates sleep, late meals, caffeine &amp; wake drift with morning readiness</p>
+            </div>
+            <button class="btn btn-sm btn-soft" id="btnOpenSleepSyncFromDrivers">Sync Zepp Sleep</button>
+          </div>
+          <div id="sleepSummaryStrip" class="kpi-grid mb-12"></div>
+          <div id="readinessDriversGrid" class="driver-grid"></div>
+        </section>
+
+        <!-- Adherence & Body Composition Charts -->
+        <section class="card">
+          <div class="card-head">
+            <div>
+              <h2 class="card-title">Adherence &amp; Lean-Bulk Quality</h2>
+              <p class="card-sub">Tap any calorie or protein bar to inspect that day</p>
+            </div>
+          </div>
+          <div id="trendsKpis" class="kpi-grid mb-12"></div>
+
+          <div class="desktop-equal">
+            <div class="chart-panel">
+              <div class="flex-between mb-6">
+                <strong class="small-strong">Daily Calories</strong>
+                <span class="small muted" id="kcalTargetLineLabel"></span>
+              </div>
+              <div class="chart-wrap" id="kcalChartContainer"></div>
+            </div>
+            <div class="chart-panel">
+              <div class="flex-between mb-6">
+                <strong class="small-strong">Daily Protein</strong>
+                <span class="small muted" id="protTargetLineLabel"></span>
+              </div>
+              <div class="chart-wrap" id="protChartContainer"></div>
+            </div>
+          </div>
+
+          <div class="chart-panel mt-12">
+            <div class="flex-between mb-6">
+              <strong class="small-strong">EWMA Weight (kg) vs. Weekly Waist (cm)</strong>
+              <span class="small muted" id="weightTrendLabel"></span>
+            </div>
+            <div class="chart-wrap" id="weightChartContainer"></div>
+            <div class="chart-legend mt-6">
+              <span><span class="legend-swatch" style="background:var(--accent);"></span>EWMA Weight (kg)</span>
+              <span><span class="legend-swatch" style="background:var(--text-dim);"></span>Raw Weigh-In</span>
+              <span><span class="legend-swatch" style="background:var(--fat);"></span>Waist (cm)</span>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <!-- Sub-View C: Past Days Inspector -->
+      <div id="insightsDaysView" style="display:none;">
+        <section class="card">
+          <div class="card-head">
+            <div>
+              <h2 class="card-title">Inspect or Edit Past Day</h2>
+              <p class="card-sub" id="histSelectedLabel"></p>
+            </div>
+            <div class="btn-group">
+              <button class="btn btn-sm btn-ghost" id="btnHistPrev">&larr;</button>
+              <input type="date" id="histDatePicker" class="input date-input" />
+              <button class="btn btn-sm btn-ghost" id="btnHistNext">&rarr;</button>
+              <button class="btn btn-sm btn-soft" id="btnHistToday">Today</button>
+            </div>
+          </div>
+          <div id="histDaySummary" class="mb-10"></div>
+          <div class="flex-between mb-10">
+            <strong class="small-strong">Logged Entries</strong>
+            <button class="btn btn-sm btn-primary" id="btnEditDayInToday">Edit on Today Tab</button>
+          </div>
+          <div id="histDayLogList" class="entry-list"></div>
+        </section>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ==================== MODALS ==================== -->
+
+  <!-- 1. Personal Stats & Goals Modal -->
+  <div class="modal-backdrop" id="modalProfile">
+    <div class="modal">
+      <div class="modal-head">
+        <h3 class="modal-title">My Stats &amp; Daily Targets</h3>
+        <button class="icon-btn" data-close-modal>&times;</button>
+      </div>
+      <form id="formProfile">
+        <div class="modal-body">
+          <h4 class="section-label">Personal Stats</h4>
+          <div class="form-row">
+            <div class="field">
+              <label for="pWeight">Current Weight (kg)</label>
+              <input type="number" id="pWeight" class="input" step="0.1" min="30" max="250" required />
+            </div>
+            <div class="field">
+              <label for="pHeight">Height (cm)</label>
+              <input type="number" id="pHeight" class="input" step="1" min="120" max="240" required />
+            </div>
+          </div>
+          <div class="form-row-3">
+            <div class="field">
+              <label for="pAge">Age</label>
+              <input type="number" id="pAge" class="input" min="14" max="100" required />
+            </div>
+            <div class="field">
+              <label for="pSex">Sex (BMR)</label>
+              <select id="pSex" class="input">
+                <option value="male">Male</option>
+                <option value="female">Female</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="pTargetWeight">Goal Weight (kg)</label>
+              <input type="number" id="pTargetWeight" class="input" step="0.5" min="35" max="250" />
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="field">
+              <label for="pActivity">Weekly Activity</label>
+              <select id="pActivity" class="input">
+                <option value="1.2">Sedentary (Desk, minimal exercise)</option>
+                <option value="1.375">Light (1–3 sessions/week)</option>
+                <option value="1.55">Moderate (3–5 sessions/week)</option>
+                <option value="1.725">Active (4x gym + 2x hockey / daily)</option>
+                <option value="1.9">Very Active (High sport + active job)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="pGoal">Primary Goal</label>
+              <select id="pGoal" class="input">
+                <option value="lean_bulk">Lean Bulk (+300 kcal)</option>
+                <option value="steady_bulk">Steady Bulk (+450 kcal)</option>
+                <option value="maintain">Maintain &amp; Energy</option>
+                <option value="cut">Fat Loss (-350 kcal)</option>
+              </select>
+            </div>
+          </div>
+
+          <button type="button" class="btn btn-soft btn-block mb-12" id="btnRecalcFromStats">
+            Auto-Calculate Athlete Targets (2.2 g/kg Protein)
+          </button>
+
+          <h4 class="section-label">Daily Nutrition Targets (Editable)</h4>
+          <div class="field">
+            <label for="tKcal">Daily Calories (kcal)</label>
+            <input type="number" id="tKcal" class="input" min="1000" max="8000" step="10" required />
+          </div>
+          <div class="form-row">
+            <div class="field">
+              <label for="tProt">Protein (g)</label>
+              <input type="number" id="tProt" class="input" min="30" max="450" step="1" required />
+            </div>
+            <div class="field">
+              <label for="tCarb">Carbs (g)</label>
+              <input type="number" id="tCarb" class="input" min="20" max="1000" step="1" required />
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="field">
+              <label for="tFat">Fat (g)</label>
+              <input type="number" id="tFat" class="input" min="20" max="300" step="1" required />
+            </div>
+            <div class="field">
+              <label for="tFiber">Fibre Floor (g, bulk band 30–50g)</label>
+              <input type="number" id="tFiber" class="input" min="15" max="80" step="1" required />
+            </div>
+          </div>
+        </div>
+        <div class="modal-foot">
+          <button type="button" class="btn btn-ghost" data-close-modal>Cancel</button>
+          <button type="submit" class="btn btn-primary">Save Stats &amp; Targets</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 2. Weekly Zepp Sleep Sync Modal -->
+  <div class="modal-backdrop" id="modalSleepSync">
+    <div class="modal">
+      <div class="modal-head">
+        <h3 class="modal-title">Weekly Zepp Sleep Sync</h3>
+        <button class="icon-btn" data-close-modal>&times;</button>
+      </div>
+      <div class="modal-body">
+        <p class="small muted mt-0 mb-10">
+          Sync your Zepp watch sleep data once a week (or anytime) to power the <strong>Last Big Meal &rarr; Bedtime gap</strong> and <strong>7-day Wake Drift</strong> morning readiness insights.
+        </p>
+
+        <div class="form-row mb-10">
+          <label class="upload-box">
+            <span>Zepp Screenshot OCR</span>
+            <small class="muted">Upload Zepp sleep screen</small>
+            <input type="file" id="zeppShotInput" accept="image/*" style="display:none;" />
+          </label>
+          <label class="upload-box">
+            <span>Import Sleep CSV</span>
+            <small class="muted">Zepp / Health Connect</small>
+            <input type="file" id="sleepCsvInput" accept=".csv,text/csv" style="display:none;" />
+          </label>
+        </div>
+
+        <img id="zeppShotPreview" class="snap-thumb full mb-8" alt="Zepp screenshot preview" style="display:none;" />
+        <button type="button" class="btn btn-ai btn-block mb-8" id="btnRunZeppOcr" style="display:none;">
+          Extract Bedtime &amp; Wake Times from Screenshot
+        </button>
+        <div id="zeppOcrStatus" class="small muted mb-8"></div>
+
+        <h4 class="section-label">Last 7 Nights (Bedtime &amp; Wake Time &rarr; Auto Hours)</h4>
+        <div id="sleepBatchList" class="sleep-batch-list"></div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn btn-ghost" data-close-modal>Cancel</button>
+        <button type="button" class="btn btn-primary" id="btnSaveSleepBatch">Save Sleep Data</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3. Unified Smart Capture Modal (Photo / Label OCR / Barcode) -->
+  <div class="modal-backdrop" id="modalCapture">
+    <div class="modal">
+      <div class="modal-head">
+        <h3 class="modal-title">Smart Food Capture</h3>
+        <button class="icon-btn" data-close-modal>&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="segmented mb-12" id="captureModeGroup" style="width:100%;">
+          <button type="button" class="seg-btn active" data-cmode="photo" style="flex:1;">Plate Photo</button>
+          <button type="button" class="seg-btn" data-cmode="ocr" style="flex:1;">Pack Label OCR</button>
+          <button type="button" class="seg-btn" data-cmode="barcode" style="flex:1;">Live Barcode</button>
+        </div>
+
+        <!-- Mode A: Two-Angle Photo -->
+        <div id="capturePhotoPane">
+          <div class="form-row mb-10">
+            <label class="upload-box">
+              <span>Top-Down Photo *</span>
+              <small class="muted">Main plate view</small>
+              <input type="file" id="snapPhotoMain" accept="image/*" capture="environment" style="display:none;" />
+            </label>
+            <label class="upload-box">
+              <span>45&deg; Side Photo</span>
+              <small class="muted">Optional (deep bowls)</small>
+              <input type="file" id="snapPhotoSide" accept="image/*" capture="environment" style="display:none;" />
+            </label>
+          </div>
+
+          <div class="preview-pair" id="snapPreviewPair" style="display:none;">
+            <img id="snapMainImg" class="snap-thumb" alt="Top plate view" style="display:none;" />
+            <img id="snapSideImg" class="snap-thumb" alt="Side angle view" style="display:none;" />
+          </div>
+
+          <div class="form-row">
+            <div class="field">
+              <label for="snapCrockery">Container Scale Reference</label>
+              <select id="snapCrockery" class="input"></select>
+            </div>
+            <div class="field">
+              <label for="snapContextNote">Quick Note (optional)</label>
+              <input type="text" id="snapContextNote" class="input" placeholder="e.g. chicken thighs, basmati" />
+            </div>
+          </div>
+
+          <button type="button" class="btn btn-primary btn-block mb-10" id="btnRunPhotoScan" disabled>
+            Identify Foods &amp; Estimate Grams
+          </button>
+
+          <div id="photoScanStatus" class="small muted mb-8"></div>
+
+          <div id="photoReviewArea" style="display:none;">
+            <div class="card inset-card mb-10">
+              <div class="small-strong mb-6">Hidden Calorie Check (2-second accuracy boost)</div>
+              <div class="field mb-6">
+                <label>Cooking Oil / Butter Added</label>
+                <div class="pill-row" id="oilChipGroup">
+                  <button type="button" class="pill active" data-oil="0">None</button>
+                  <button type="button" class="pill" data-oil="1">1 tsp (+40)</button>
+                  <button type="button" class="pill" data-oil="2">1 tbsp (+120)</button>
+                  <button type="button" class="pill" data-oil="3">Heavy (+200)</button>
+                </div>
+              </div>
+              <div class="field" style="margin-bottom:0;">
+                <label>Sauce / Dressing</label>
+                <div class="pill-row" id="sauceChipGroup">
+                  <button type="button" class="pill active" data-sauce="0">None</button>
+                  <button type="button" class="pill" data-sauce="1">Light (+35)</button>
+                  <button type="button" class="pill" data-sauce="2">Creamy (+110)</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="snapMealTitle">Meal Name</label>
+              <input type="text" id="snapMealTitle" class="input" />
+            </div>
+            <div class="card inset-card mb-10">
+              <div class="small muted mb-4">TOTALS (VERIFIED COFID MICRO ESTIMATE)</div>
+              <div id="snapTotalPills" class="macro-pills"></div>
+            </div>
+            <div id="snapItemsList"></div>
+            <div class="switch-row mt-8">
+              <div>
+                <strong class="small-strong">Save to Meals Library</strong>
+                <div class="small muted">Reuse for 1-tap logging later</div>
+              </div>
+              <input type="checkbox" id="snapSaveLibrary" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Mode B: Pack Label OCR -->
+        <div id="captureOcrPane" style="display:none;">
+          <p class="small muted mt-0">
+            Snap the nutrition table on the back of any UK supermarket pack. Gemini extracts exact per-100g values (kcal, protein, carbs, sugars, fat, sat fat, fibre, salt).
+          </p>
+          <label class="upload-box mb-10">
+            <span>Snap Back-of-Pack Nutrition Table</span>
+            <small class="muted">Keep text crisp and well-lit</small>
+            <input type="file" id="ocrLabelInput" accept="image/*" capture="environment" style="display:none;" />
+          </label>
+          <img id="ocrPreviewImg" class="snap-thumb full mb-10" alt="Nutrition label preview" style="display:none;" />
+          <button type="button" class="btn btn-primary btn-block mb-10" id="btnRunLabelOcr" disabled>Extract Exact Pack Macros</button>
+          <div id="ocrStatus" class="small muted mb-8"></div>
+
+          <div id="ocrReviewArea" style="display:none;">
+            <div class="field">
+              <label for="ocrProdName">Product Name</label>
+              <input type="text" id="ocrProdName" class="input" placeholder="e.g. Aldi High Protein Pudding" />
+            </div>
+            <div class="form-row">
+              <div class="field">
+                <label for="ocrPortionG">Portion Eaten (g / ml)</label>
+                <input type="number" id="ocrPortionG" class="input" min="1" max="2000" value="100" />
+              </div>
+              <div class="field">
+                <label for="ocrAisle">UK Aisle</label>
+                <select id="ocrAisle" class="input"></select>
+              </div>
+            </div>
+            <div class="card inset-card mb-10">
+              <div class="small muted mb-4">SCALED TO YOUR PORTION</div>
+              <div id="ocrScaledPills" class="macro-pills"></div>
+            </div>
+            <div class="switch-row">
+              <div>
+                <strong class="small-strong">Save as Quick Pantry Fix</strong>
+                <div class="small muted">Adds to 1-tap logging &amp; Fill the Gap</div>
+              </div>
+              <input type="checkbox" id="ocrSavePantry" checked />
+            </div>
+          </div>
+        </div>
+
+        <!-- Mode C: Barcode Scanner -->
+        <div id="captureBarcodePane" style="display:none;">
+          <p class="small muted mt-0">
+            Uses Android Chrome's native camera barcode scanner + Open Food Facts UK.
+          </p>
+          <div class="barcode-stage" id="barcodeStage" style="display:none;">
+            <video id="barcodeVideo" autoplay playsinline muted></video>
+            <div class="barcode-reticle"></div>
+          </div>
+          <div class="flex-gap mb-10">
+            <button type="button" class="btn btn-primary" id="btnStartBarcodeCam" style="flex:1;">Start Camera Scanner</button>
+            <button type="button" class="btn btn-danger" id="btnStopBarcodeCam" style="display:none;">Stop</button>
+          </div>
+          <div class="flex-gap mb-10">
+            <input type="text" inputmode="numeric" id="barcodeManualInput" class="input" placeholder="Or type EAN barcode (e.g. 5010029000016)" style="flex:1;" />
+            <button type="button" class="btn btn-soft" id="btnLookupManualBarcode">Lookup</button>
+          </div>
+          <div id="barcodeStatus" class="small muted mb-8"></div>
+          <div id="barcodeResultCard"></div>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn btn-ghost" data-close-modal>Close</button>
+        <button type="button" class="btn btn-primary" id="btnConfirmCapture" style="display:none;">Log Food</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 4. Nutrient "What It Means" Detail Sheet -->
+  <div class="modal-backdrop" id="modalNutrientDetail">
+    <div class="modal">
+      <div class="modal-head">
+        <h3 class="modal-title" id="ndTitle">Nutrient Details</h3>
+        <button class="icon-btn" data-close-modal>&times;</button>
+      </div>
+      <div class="modal-body" id="ndBody"></div>
+      <div class="modal-foot">
+        <button type="button" class="btn btn-primary" data-close-modal>Got it</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 5. Settings, Supplements, Crockery & Backup Modal -->
+  <div class="modal-backdrop" id="modalSettings">
+    <div class="modal">
+      <div class="modal-head">
+        <h3 class="modal-title">Settings, Supplements &amp; Backup</h3>
+        <button class="icon-btn" data-close-modal>&times;</button>
+      </div>
+      <form id="formSettings">
+        <div class="modal-body">
+          <h4 class="section-label">Appearance</h4>
+          <div class="switch-row">
+            <div>
+              <strong class="small-strong">Dark Theme</strong>
+              <div class="small muted">Easy on the eyes for evening logging</div>
+            </div>
+            <input type="checkbox" id="setDarkTheme" />
+          </div>
+
+          <h4 class="section-label">Daily Supplement Doses (Counted in Nutrient Audit)</h4>
+          <div class="form-row-3">
+            <div class="field">
+              <label for="setSuppCreatine">Creatine (g)</label>
+              <input type="number" id="setSuppCreatine" class="input" min="1" max="20" step="0.5" value="5" />
+            </div>
+            <div class="field">
+              <label for="setSuppVitD">Vit D (&mu;g)</label>
+              <input type="number" id="setSuppVitD" class="input" min="5" max="100" step="5" value="25" />
+            </div>
+            <div class="field">
+              <label for="setSuppOmega3">Omega-3 (g)</label>
+              <input type="number" id="setSuppOmega3" class="input" min="0.2" max="5" step="0.1" value="1.0" />
+            </div>
+          </div>
+
+          <h4 class="section-label">My Kitchen Crockery (Photo Scale Calibration)</h4>
+          <div class="form-row-3">
+            <div class="field">
+              <label for="calPlateCm">Dinner Plate (cm)</label>
+              <input type="number" id="calPlateCm" class="input" min="15" max="40" value="27" />
+            </div>
+            <div class="field">
+              <label for="calBowlMl">Bowl Volume (ml)</label>
+              <input type="number" id="calBowlMl" class="input" min="200" max="1500" value="600" />
+            </div>
+            <div class="field">
+              <label for="calShakerMl">Shaker/Glass (ml)</label>
+              <input type="number" id="calShakerMl" class="input" min="150" max="1200" value="700" />
+            </div>
+          </div>
+
+          <h4 class="section-label">Free API Keys (Stored Locally Only)</h4>
+          <div class="field">
+            <label for="aiApiKeyInput">Google AI Studio Key (Photo, OCR, Zepp Screenshot &amp; AI Coach)</label>
+            <input type="password" id="aiApiKeyInput" class="input" placeholder="AIza..." autocomplete="off" />
+          </div>
+          <div class="field">
+            <label for="aiModelSelect">Gemini Model</label>
+            <select id="aiModelSelect" class="input">
+              <option value="gemini-3.8-flash">gemini-3.8-flash (Recommended — Free Tier)</option>
+              <option value="gemini-4-hydrogen">gemini-4-hydrogen (High intelligence)</option>
+              <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite (Fastest)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="usdaApiKeyInput">USDA FoodData Central Key (Optional — Free at api.data.gov)</label>
+            <input type="password" id="usdaApiKeyInput" class="input" placeholder="Leave blank to use DEMO_KEY" autocomplete="off" />
+          </div>
+
+          <h4 class="section-label">Offline Backup &amp; Device Sync</h4>
+          <div class="flex-gap mb-8">
+            <button type="button" class="btn btn-soft" id="btnExportJson" style="flex:1;">Download JSON Backup</button>
+          </div>
+          <div class="field">
+            <label for="importJsonFile">Restore / Import JSON Backup</label>
+            <input type="file" id="importJsonFile" class="input" accept=".json,application/json" />
+          </div>
+          <div class="small muted mb-8" id="storageStats"></div>
+        </div>
+        <div class="modal-foot">
+          <button type="button" class="btn btn-danger btn-sm" id="btnResetDefaults" style="margin-right:auto;">Reset All</button>
+          <button type="button" class="btn btn-ghost" data-close-modal>Close</button>
+          <button type="submit" class="btn btn-primary">Save Settings</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 6. Manual Quick Add Modal (with Slot & Time Eaten) -->
+  <div class="modal-backdrop" id="modalQuickAdd">
+    <div class="modal">
+      <div class="modal-head">
+        <h3 class="modal-title">Manual Quick Add</h3>
+        <button class="icon-btn" data-close-modal>&times;</button>
+      </div>
+      <form id="formQuickAdd">
+        <div class="modal-body">
+          <div class="field">
+            <label for="qaName">Food or Meal Name</label>
+            <input type="text" id="qaName" class="input" placeholder="e.g. Nando's Half Chicken &amp; Spicy Rice" required />
+          </div>
+          <div class="form-row">
+            <div class="field">
+              <label for="qaSlot">Meal Slot</label>
+              <select id="qaSlot" class="input">
+                <option value="Breakfast">Breakfast</option>
+                <option value="Lunch">Lunch</option>
+                <option value="Dinner">Dinner</option>
+                <option value="Snacks">Snacks</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="qaTime">Time Eaten</label>
+              <input type="time" id="qaTime" class="input" />
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="field">
+              <label for="qaKcal">Calories (kcal)</label>
+              <input type="number" id="qaKcal" class="input" min="0" step="1" required />
+            </div>
+            <div class="field">
+              <label for="qaProt">Protein (g)</label>
+              <input type="number" id="qaProt" class="input" min="0" step="0.1" value="0" required />
+            </div>
+          </div>
+          <div class="form-row-3">
+            <div class="field">
+              <label for="qaCarb">Carbs (g)</label>
+              <input type="number" id="qaCarb" class="input" min="0" step="0.1" value="0" />
+            </div>
+            <div class="field">
+              <label for="qaFat">Fat (g)</label>
+              <input type="number" id="qaFat" class="input" min="0" step="0.1" value="0" />
+            </div>
+            <div class="field">
+              <label for="qaFiber">Fibre (g)</label>
+              <input type="number" id="qaFiber" class="input" min="0" step="0.1" value="0" />
+            </div>
+          </div>
+          <div class="switch-row">
+            <div>
+              <strong class="small-strong">Save to Quick Pantry Fixes</strong>
+              <div class="small muted">Makes this reusable for 1-tap logging</div>
+            </div>
+            <input type="checkbox" id="qaSavePantry" />
+          </div>
+        </div>
+        <div class="modal-foot">
+          <button type="button" class="btn btn-ghost" data-close-modal>Cancel</button>
+          <button type="submit" class="btn btn-primary">Log Item</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 7. Meal Builder Modal -->
+  <div class="modal-backdrop" id="modalMealBuilder">
+    <div class="modal">
+      <div class="modal-head">
+        <h3 class="modal-title" id="mealBuilderTitle">Create Meal / Pantry Fix</h3>
+        <button class="icon-btn" data-close-modal>&times;</button>
+      </div>
+      <form id="formMealBuilder">
+        <input type="hidden" id="mbId" />
+        <div class="modal-body">
+          <div class="field">
+            <label for="mbName">Meal or Item Name</label>
+            <input type="text" id="mbName" class="input" placeholder="e.g. Chicken, Basmati Rice &amp; Broccoli" required />
+          </div>
+          <div class="form-row">
+            <div class="field">
+              <label for="mbServings">Servings Made</label>
+              <input type="number" id="mbServings" class="input" min="1" max="20" step="1" value="1" required />
+            </div>
+            <div class="field">
+              <label for="mbDefaultSlot">Default Meal Slot</label>
+              <select id="mbDefaultSlot" class="input">
+                <option value="breakfast">Breakfast</option>
+                <option value="lunch">Lunch</option>
+                <option value="dinner">Dinner</option>
+                <option value="snacks">Snacks</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="switch-row">
+            <div>
+              <strong class="small-strong">Quick Pantry Fix (Gap Filler)</strong>
+              <div class="small muted">Include in the smart Fill the Gap suggester</div>
+            </div>
+            <input type="checkbox" id="mbIsPantry" />
+          </div>
+
+          <div class="card inset-card mb-10">
+            <div class="small-strong mb-6">Raw &harr; Cooked Weight Converter</div>
+            <div class="form-row-3">
+              <select id="rcType" class="input" style="min-height:36px; font-size:12.5px;">
+                <option value="0.75">Chicken / Beef / Pork (cooked = 0.75&times; raw)</option>
+                <option value="0.80">Fish Fillet (cooked = 0.80&times; raw)</option>
+                <option value="2.80">Basmati / White Rice (cooked = 2.8&times; dry)</option>
+                <option value="2.30">Pasta (cooked = 2.3&times; dry)</option>
+                <option value="3.00">Porridge Oats (cooked = 3.0&times; dry)</option>
+              </select>
+              <input type="number" id="rcInputG" class="input" placeholder="Weighed g" min="1" style="min-height:36px; font-size:12.5px;" />
+              <select id="rcDir" class="input" style="min-height:36px; font-size:12.5px;">
+                <option value="cookedToRaw">Cooked &rarr; Raw/Dry</option>
+                <option value="rawToCooked">Raw/Dry &rarr; Cooked</option>
+              </select>
+            </div>
+            <div id="rcOutput" class="small accent-text mt-6"></div>
+          </div>
+
+          <div class="card inset-card mb-10">
+            <div class="small muted mb-4">PER SERVING TOTALS</div>
+            <div id="mbPreviewMacros" class="macro-pills"></div>
+          </div>
+
+          <div class="flex-between mb-8">
+            <strong class="small-strong">Ingredients (Batch Total)</strong>
+            <button type="button" class="btn btn-xs btn-soft" id="btnAddIngRow">+ Add Ingredient</button>
+          </div>
+          <div id="mbIngredientsList"></div>
+        </div>
+        <div class="modal-foot">
+          <button type="button" class="btn btn-ghost" data-close-modal>Cancel</button>
+          <button type="submit" class="btn btn-primary">Save Meal</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 8. Assign Meal to Week Slot Modal -->
+  <div class="modal-backdrop" id="modalAssignSlot">
+    <div class="modal">
+      <div class="modal-head">
+        <h3 class="modal-title" id="assignSlotTitle">Assign Meal</h3>
+        <button class="icon-btn" data-close-modal>&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="flex-between mb-10">
+          <span class="small muted">Portion Multiplier:</span>
+          <div class="segmented" id="assignMultGroup">
+            <button type="button" class="seg-btn" data-amult="0.5">0.5x</button>
+            <button type="button" class="seg-btn active" data-amult="1">1x</button>
+            <button type="button" class="seg-btn" data-amult="1.5">1.5x</button>
+            <button type="button" class="seg-btn" data-amult="2">2x</button>
+          </div>
+        </div>
+        <input type="search" id="assignSearch" class="input mb-10" placeholder="Filter meals &amp; fixes..." />
+        <div id="assignMealList" class="quick-list" style="max-height:360px;"></div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn btn-primary" data-close-modal>Done</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 9. Copy Day Modal -->
+  <div class="modal-backdrop" id="modalCopyDay">
+    <div class="modal">
+      <div class="modal-head">
+        <h3 class="modal-title">Copy Day Plan</h3>
+        <button class="icon-btn" data-close-modal>&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="field">
+          <label for="copyFromDay">Copy From</label>
+          <select id="copyFromDay" class="input"></select>
+        </div>
+        <div class="field">
+          <label>Copy To</label>
+          <div id="copyToCheckboxes" class="pill-row"></div>
+        </div>
+        <div class="pill-row mt-8">
+          <button type="button" class="btn btn-xs btn-ghost" id="btnSelectWeekdays">Mon–Fri</button>
+          <button type="button" class="btn btn-xs btn-ghost" id="btnSelectAllDays">All Days</button>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn btn-ghost" data-close-modal>Cancel</button>
+        <button type="button" class="btn btn-primary" id="btnConfirmCopyDay">Copy Plan</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 10. Week Templates Modal -->
+  <div class="modal-backdrop" id="modalTemplates">
+    <div class="modal">
+      <div class="modal-head">
+        <h3 class="modal-title">Week Templates</h3>
+        <button class="icon-btn" data-close-modal>&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="flex-gap mb-10">
+          <input type="text" id="newTemplateName" class="input" placeholder="Save current week as..." style="flex:1;" />
+          <button type="button" class="btn btn-primary" id="btnSaveTemplate">Save</button>
+        </div>
+        <div id="templatesList" class="entry-list"></div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn btn-danger btn-sm" id="btnClearWeekPlan" style="margin-right:auto;">Clear Week</button>
+        <button type="button" class="btn btn-ghost" data-close-modal>Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div class="toast-wrap" aria-live="polite">
+    <div id="toast" class="toast">
+      <span id="toastMsg"></span>
+      <button id="toastUndo" class="btn btn-xs btn-primary" style="display:none;">Undo</button>
+    </div>
+  </div>
+
+  <!-- Modular Offline-Friendly Scripts -->
+  <script src="./nutrients-db.js"></script>
+  <script src="./ai-apis.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>
