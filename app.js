@@ -437,17 +437,19 @@
   }
 
   function openModal(id) {
-    document.getElementById(id).classList.add('open');
-  }
+  document.body.classList.add('modal-open');
+  document.getElementById(id).classList.add('open');
+}
 
-  function closeAllModals() {
-    API.BarcodeScanner.stop();
-    const stage = document.getElementById('barcodeStage');
-    if (stage) stage.style.display = 'none';
-    const stopBtn = document.getElementById('btnStopBarcodeCam');
-    if (stopBtn) stopBtn.style.display = 'none';
-    document.querySelectorAll('.modal-backdrop.open').forEach(el => el.classList.remove('open'));
-  }
+function closeAllModals() {
+  document.body.classList.remove('modal-open');
+  API.BarcodeScanner.stop();
+  const stage = document.getElementById('barcodeStage');
+  if (stage) stage.style.display = 'none';
+  const stopBtn = document.getElementById('btnStopBarcodeCam');
+  if (stopBtn) stopBtn.style.display = 'none';
+  document.querySelectorAll('.modal-backdrop.open').forEach(el => el.classList.remove('open'));
+}
 
   // ==================== LOGGING & CHECK-IN HELPERS ====================
   function getDayLog(ds) {
