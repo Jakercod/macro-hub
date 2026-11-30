@@ -1,4 +1,4 @@
-/* MacroHub — Verified APIs (Open Food Facts v2, USDA FDC), BarcodeDetector, Zepp Sleep Sync & Gemini AI */
+/* MacroHub — Verified APIs (OFF v2, USDA FDC), Continuous Barcode Scanner, Zepp Sleep, Voice & Recipe AI */
 (function (global) {
   'use strict';
 
@@ -73,7 +73,6 @@
     if (packSatFat > 0) micros.satFat = packSatFat;
     if (packSalt > 0) micros.salt = packSalt;
 
-    // Preserve 0g free sugars for plain milk / plain Greek yoghurt / whole produce
     const isPlainIntrinsic = matched && matched.freeSugars === 0 && (matched.aisle === 'Produce' || matched.aisle === 'Dairy & Eggs');
     if (packSugars > 0 && !isPlainIntrinsic) {
       micros.freeSugars = round1(packSugars);
@@ -107,6 +106,7 @@
     const p = data.product;
     const name = p.product_name || 'UK Packaged Product';
     const nuts = parseOFFNutriments(p.nutriments, name);
+    const matched = global.MacroDB ? global.MacroDB.matchCofidFood(name) : null;
     return {
       source: 'Open Food Facts UK',
       code: clean,
@@ -114,7 +114,7 @@
       brand: p.brands || '',
       servingSize: p.serving_size || '',
       defaultGrams: parseServingGrams(p.serving_size),
-      aisle: 'Other',
+      aisle: matched ? matched.aisle : 'Other',
       ...nuts
     };
   }
@@ -139,6 +139,7 @@
       .map(p => {
         const name = p.product_name || 'UK Product';
         const nuts = parseOFFNutriments(p.nutriments, name);
+        const matched = global.MacroDB ? global.MacroDB.matchCofidFood(name) : null;
         return {
           source: 'Open Food Facts UK',
           code: p.code || '',
@@ -146,13 +147,13 @@
           brand: p.brands || '',
           servingSize: p.serving_size || '',
           defaultGrams: parseServingGrams(p.serving_size),
-          aisle: 'Other',
+          aisle: matched ? matched.aisle : 'Other',
           ...nuts
         };
       });
   }
 
-  // ==================== USDA FOODDATA CENTRAL API (FULL MICRONUTRIENTS) ====================
+  // ==================== USDA FOODDATA CENTRAL API ====================
   function mapUsdaFood(food) {
     const byNum = {};
     (food.foodNutrients || []).forEach(fn => {
@@ -226,7 +227,7 @@
     return (data.foods || []).map(mapUsdaFood);
   }
 
-  // ==================== NATIVE CHROME BARCODE DETECTOR ====================
+  // ==================== NATIVE CHROME BARCODE DETECTOR (SINGLE & BATCH SHOPPING) ====================
   const BarcodeScanner = {
     stream: null,
     rafId: null,
@@ -236,14 +237,14 @@
       return typeof window !== 'undefined' && 'BarcodeDetector' in window && navigator.mediaDevices && typeof navigator.mediaDevices.getUserMedia === 'function';
     },
 
-    async start(videoEl, onDetect, onError) {
+    async _bootCamera(videoEl, onFrameCode, onError) {
       this.stop();
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-        onError('Camera access requires HTTPS (GitHub Pages / Netlify) on Android Chrome. Use manual barcode entry below.');
+        onError('Camera access requires HTTPS (GitHub Pages / Netlify) on Android Chrome. Use manual entry below.');
         return;
       }
       if (!('BarcodeDetector' in window)) {
-        onError('Live BarcodeDetector requires Android Chrome over HTTPS. Type the barcode below or switch to Pack Label OCR.');
+        onError('Live BarcodeDetector requires Android Chrome over HTTPS. Type the barcode below or use Pack Label OCR.');
         return;
       }
 
@@ -265,10 +266,11 @@
             try {
               const codes = await detector.detect(videoEl);
               if (codes && codes.length > 0 && codes[0].rawValue) {
-                const raw = codes[0].rawValue;
-                this.stop();
-                onDetect(raw);
-                return;
+                const shouldStop = onFrameCode(codes[0].rawValue);
+                if (shouldStop) {
+                  this.stop();
+                  return;
+                }
               }
             } catch (_) { /* ignore transient frame error */ }
           }
@@ -279,6 +281,25 @@
         this.stop();
         onError(err.message || 'Could not start rear camera. Check browser camera permissions.');
       }
+    },
+
+    async start(videoEl, onDetect, onError) {
+      return this._bootCamera(videoEl, (raw) => {
+        onDetect(raw);
+        return true; // stop after single scan
+      }, onError);
+    },
+
+    async startContinuous(videoEl, onDetect, onError) {
+      const cooldownMap = new Map();
+      return this._bootCamera(videoEl, (raw) => {
+        const now = Date.now();
+        const prev = cooldownMap.get(raw) || 0;
+        if (now - prev < 2400) return false; // skip duplicate frame while holding item
+        cooldownMap.set(raw, now);
+        onDetect(raw);
+        return false; // keep camera live for next item in weekly shop
+      }, onError);
     },
 
     stop() {
@@ -297,7 +318,6 @@
   // ==================== OFFLINE SLEEP CSV PARSER (ZEPP / HEALTH CONNECT) ====================
   function normalizeTimeHHMM(raw) {
     const s = String(raw || '').trim();
-    // Matches "23:15", "2026-11-29 23:15:00", "2026-11-29T23:15:00Z"
     const m = s.match(/(?:^|[T\s])(\d{1,2}):(\d{2})(?::\d{2})?/);
     if (!m) return '';
     const hh = Number(m[1]);
@@ -344,7 +364,6 @@
       if (idxDur >= 0 && cols[idxDur]) {
         const n = Number(cols[idxDur]);
         if (Number.isFinite(n) && n > 0) {
-          // Convert minutes (>24) to hours automatically
           sleepHrs = n > 24 ? round2(n / 60) : round2(n);
         }
       }
@@ -365,7 +384,7 @@
     return JSON.parse(cleaned.slice(s, e + 1));
   }
 
-  async function callGemini({ parts, schema, apiKey, model }) {
+  async function callGemini({ parts, schema, tools, apiKey, model }) {
     if (!navigator.onLine) throw new Error('You are offline — connect to use AI features.');
     const key = String(apiKey || '').trim();
     if (!key) throw new Error('Add your free Google AI Studio API key in Settings first.');
@@ -373,18 +392,36 @@
     const chosenModel = model || 'gemini-3.8-flash';
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(chosenModel)}:generateContent?key=${encodeURIComponent(key)}`;
 
-    const resp = await fetch(url, {
+    const buildBody = (useSchema) => {
+      const genCfg = { temperature: 0.2 };
+      if (useSchema && schema) {
+        genCfg.responseMimeType = 'application/json';
+        genCfg.responseSchema = schema;
+      }
+      const payload = {
+        contents: [{ role: 'user', parts }],
+        generationConfig: genCfg
+      };
+      if (Array.isArray(tools) && tools.length > 0) {
+        payload.tools = tools;
+      }
+      return payload;
+    };
+
+    let resp = await fetch(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        contents: [{ role: 'user', parts }],
-        generationConfig: {
-          temperature: 0.2,
-          responseMimeType: 'application/json',
-          responseSchema: schema
-        }
-      })
+      body: JSON.stringify(buildBody(true))
     });
+
+    // Some Gemini endpoints disallow responseSchema alongside urlContext tool; retry cleanly without schema
+    if (!resp.ok && tools && tools.length > 0) {
+      resp = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(buildBody(false))
+      });
+    }
 
     if (!resp.ok) {
       let msg = `Gemini API HTTP ${resp.status}`;
@@ -396,11 +433,286 @@
     }
 
     const data = await resp.json();
-    const raw = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+    const candidateParts = data?.candidates?.[0]?.content?.parts || [];
+    const raw = candidateParts.map(p => p.text || '').join('\n').trim();
     return extractJson(raw);
   }
 
-  // Decoupled Vision -> UK CoFID Verified Macro/Micro Enrichment
+  // ==================== FOOD BANK CANDIDATE & ITEM RESOLVER ====================
+  function buildFoodBankSummaryForAi(foodBank) {
+    return (Array.isArray(foodBank) ? foodBank : [])
+      .slice()
+      .sort((a, b) => (b.inStock ? 1 : 0) - (a.inStock ? 1 : 0))
+      .slice(0, 120)
+      .map(fb => ({
+        id: fb.id,
+        name: fb.name,
+        brand: fb.brand || '',
+        inStock: fb.inStock !== false,
+        unitName: fb.unitName || 'unit',
+        unitGrams: fb.unitGrams || 100,
+        kcal_100g: fb.kcal,
+        protein_100g: fb.protein
+      }));
+  }
+
+  function makeCandidateFromFb(fb) {
+    const DB = global.MacroDB;
+    const micros = DB.emptyMicros();
+    DB.MICRO_KEYS.forEach(k => { micros[k] = Number(fb.micros && fb.micros[k]) || 0; });
+    return {
+      sourceType: 'foodBank',
+      sourceId: fb.id,
+      label: fb.brand ? `${fb.name} (${fb.brand})` : fb.name,
+      name: fb.name,
+      aisle: fb.aisle || 'Other',
+      unitName: fb.unitName || 'unit',
+      unitGrams: Math.max(1, Number(fb.unitGrams) || 100),
+      defaultState: fb.defaultState || 'raw',
+      cookedFactor: Number(fb.cookedFactor) || DB.inferCookedFactor(fb.name),
+      kcal: round0(fb.kcal),
+      protein: round1(fb.protein),
+      carbs: round1(fb.carbs),
+      fat: round1(fb.fat),
+      fiber: round1(fb.fiber),
+      micros
+    };
+  }
+
+  function resolveParsedIngredient(rawItem, foodBank) {
+    const DB = global.MacroDB;
+    const bankList = Array.isArray(foodBank) ? foodBank : [];
+    const byId = new Map(bankList.map(x => [x.id, x]));
+
+    const qty = Math.max(0.1, Number(rawItem.qty) || 100);
+    const unit = DB.UNITS.includes(rawItem.unit) ? rawItem.unit : 'g';
+    const weightState = rawItem.weight_state === 'cooked' ? 'cooked' : 'raw';
+
+    let primaryFb = rawItem.primary_food_bank_id ? byId.get(rawItem.primary_food_bank_id) : null;
+    if (!primaryFb && rawItem.name) {
+      const clean = rawItem.name.toLowerCase().trim();
+      primaryFb = bankList.find(x => x.name.toLowerCase() === clean) || null;
+    }
+
+    let primaryCandidate = null;
+    if (primaryFb) {
+      primaryCandidate = makeCandidateFromFb(primaryFb);
+    } else {
+      const cofid = DB.matchCofidFood(rawItem.name);
+      if (cofid) {
+        const scaled100 = DB.scaleCofidNutrients(cofid, 100);
+        primaryCandidate = {
+          sourceType: 'cofid',
+          sourceId: cofid.id,
+          label: `${cofid.name} (UK CoFID)`,
+          name: rawItem.name || cofid.name,
+          aisle: rawItem.aisle || cofid.aisle,
+          unitName: unit === 'g' || unit === 'ml' ? 'unit' : unit,
+          unitGrams: DB.inferUnitWeightHint(rawItem.name, unit === 'g' || unit === 'ml' ? 'unit' : unit),
+          defaultState: 'raw',
+          cookedFactor: DB.inferCookedFactor(rawItem.name),
+          ...scaled100
+        };
+      } else {
+        primaryCandidate = {
+          sourceType: 'ai',
+          sourceId: '',
+          label: `${rawItem.name} (AI Estimate)`,
+          name: rawItem.name || 'Ingredient',
+          aisle: DB.AISLES.includes(rawItem.aisle) ? rawItem.aisle : 'Other',
+          unitName: unit === 'g' || unit === 'ml' ? 'unit' : unit,
+          unitGrams: DB.inferUnitWeightHint(rawItem.name, unit === 'g' || unit === 'ml' ? 'unit' : unit),
+          defaultState: 'raw',
+          cookedFactor: DB.inferCookedFactor(rawItem.name),
+          kcal: round0(rawItem.kcal_100g),
+          protein: round1(rawItem.protein_100g),
+          carbs: round1(rawItem.carbs_100g),
+          fat: round1(rawItem.fat_100g),
+          fiber: round1(rawItem.fiber_100g),
+          micros: DB.emptyMicros()
+        };
+      }
+    }
+
+    let altCandidate = null;
+    if (rawItem.alt_food_bank_id && byId.has(rawItem.alt_food_bank_id)) {
+      const altFb = byId.get(rawItem.alt_food_bank_id);
+      if (altFb && altFb.id !== primaryCandidate.sourceId) {
+        altCandidate = makeCandidateFromFb(altFb);
+      }
+    }
+
+    const candidates = altCandidate ? [primaryCandidate, altCandidate] : [primaryCandidate];
+
+    return {
+      rawName: rawItem.name || primaryCandidate.name,
+      qty,
+      unit,
+      weightState,
+      isAmbiguous: Boolean(rawItem.is_ambiguous && altCandidate),
+      ambiguityNote: rawItem.ambiguity_note || '',
+      selectedIdx: 0,
+      candidates
+    };
+  }
+
+  // ==================== VOICE & NATURAL-LANGUAGE MEAL PARSER ====================
+  async function parseSpokenMeal({ transcript, foodBank, apiKey, model }) {
+    const text = String(transcript || '').trim();
+    if (!text) throw new Error('Say or type what you ate first.');
+
+    const bankSummary = buildFoodBankSummaryForAi(foodBank);
+
+    const prompt = [
+      'You are a precision UK nutrition parser for an athlete using a personal household Food Bank.',
+      `User spoken/typed input: "${text}"`,
+      `User's saved Food Bank items (prefer matching these IDs whenever relevant; account for phonetic speech-to-text typos like "warbitons" -> "Warburtons", "white loads" -> "white slices"): ${JSON.stringify(bankSummary)}`,
+      'Rules:',
+      '1. Break the meal into individual ingredients with exact qty and unit ("g", "ml", "unit", "slice", "scoop", "tbsp", "tsp", "pot", "tin", "serving").',
+      '2. If the user says "buttered" or "with butter/oil/mayo" without a weight, add a realistic separate item (e.g., 10g Salted Butter per 2 slices).',
+      '3. Default weight_state to "raw" unless the user explicitly states the weight was measured cooked/boiled/leftover.',
+      '4. Match each item to primary_food_bank_id from the Food Bank if possible. If the phrase is ambiguous between two Food Bank items (e.g. user said "chicken" and Food Bank has both Chicken Breast and Chicken Thigh, or "milk" with Semi-Skimmed vs Whole), set is_ambiguous=true, put the best match in primary_food_bank_id, the runner-up in alt_food_bank_id, and write a brief ambiguity_note.',
+      '5. Always provide realistic per-100g fallback macros (kcal_100g, protein_100g, carbs_100g, fat_100g, fiber_100g) in case an item is not in the Food Bank.',
+      '6. Detect meal slot ("Breakfast", "Lunch", "Dinner", "Snacks", or "" if unspecified) and create a concise meal_name.'
+    ].join('\n');
+
+    const schema = {
+      type: 'OBJECT',
+      properties: {
+        meal_name: { type: 'STRING' },
+        slot: { type: 'STRING' },
+        items: {
+          type: 'ARRAY',
+          items: {
+            type: 'OBJECT',
+            properties: {
+              name: { type: 'STRING' },
+              qty: { type: 'NUMBER' },
+              unit: { type: 'STRING', enum: global.MacroDB.UNITS },
+              weight_state: { type: 'STRING', enum: ['raw', 'cooked'] },
+              aisle: { type: 'STRING', enum: global.MacroDB.AISLES },
+              primary_food_bank_id: { type: 'STRING' },
+              alt_food_bank_id: { type: 'STRING' },
+              is_ambiguous: { type: 'BOOLEAN' },
+              ambiguity_note: { type: 'STRING' },
+              kcal_100g: { type: 'NUMBER' },
+              protein_100g: { type: 'NUMBER' },
+              carbs_100g: { type: 'NUMBER' },
+              fat_100g: { type: 'NUMBER' },
+              fiber_100g: { type: 'NUMBER' }
+            },
+            required: ['name', 'qty', 'unit', 'weight_state', 'aisle', 'kcal_100g', 'protein_100g', 'carbs_100g', 'fat_100g', 'fiber_100g']
+          }
+        }
+      },
+      required: ['meal_name', 'items']
+    };
+
+    const res = await callGemini({
+      parts: [{ text: prompt }],
+      schema,
+      apiKey,
+      model
+    });
+
+    const items = (res.items || []).map(it => resolveParsedIngredient(it, foodBank));
+    if (items.length === 0) throw new Error('Could not identify any food items from that description.');
+
+    return {
+      meal_name: res.meal_name || 'Spoken Meal',
+      slot: res.slot || '',
+      items
+    };
+  }
+
+  // ==================== RECIPE LINK & AI TEXT IMPORTER ====================
+  async function parseRecipeInput({ inputText, foodBank, targetMealKcal = 850, apiKey, model }) {
+    const raw = String(inputText || '').trim();
+    if (!raw) throw new Error('Paste a recipe URL or recipe text first.');
+
+    const hasUrl = /https?:\/\/[^\s]+/i.test(raw);
+    const bankSummary = buildFoodBankSummaryForAi(foodBank);
+
+    const prompt = [
+      'You are a precision UK sports nutrition recipe parser.',
+      hasUrl
+        ? 'Read the recipe page at the URL(s) provided below (and any accompanying text), then extract the complete recipe.'
+        : 'Parse the recipe text provided below into a complete structured ingredient list.',
+      `User's saved Food Bank items (link primary_food_bank_id where a clear household staple matches): ${JSON.stringify(bankSummary)}`,
+      'Extraction Rules:',
+      '1. Include EVERY ingredient in the recipe—main proteins, carbs, dairy, cooking oils, butter, sauces, marinades, fresh herbs, and dried spices (e.g., garlic powder, smoked paprika, oregano, soy sauce, stock cubes). Convert vague measures like "1 tbsp oil" -> qty: 1, unit: "tbsp" or "1 tsp paprika" -> qty: 1, unit: "tsp".',
+      '2. All weights/quantities should reflect the FULL BATCH as written in the recipe, defaulting to raw/dry weights (weight_state: "raw").',
+      '3. Set stated_servings to the yield written in the recipe (default 1 if single-serving or unstated).',
+      `4. Also calculate athlete_servings: a smart portion suggestion for a lean-bulking athlete aiming for ~${targetMealKcal} kcal per main meal (e.g., if a 4-serving recipe totals 2,400 kcal, suggest athlete_servings = 3 so each portion is ~800 kcal) and explain briefly in portion_rationale.`,
+      '5. Always include accurate per-100g macros (kcal_100g, protein_100g, carbs_100g, fat_100g, fiber_100g) for each ingredient.',
+      'Return ONLY valid JSON matching this exact structure: { "recipe_name": string, "stated_servings": number, "athlete_servings": number, "portion_rationale": string, "default_slot": "breakfast"|"lunch"|"dinner"|"snacks", "items": [{ "name": string, "qty": number, "unit": "g"|"ml"|"unit"|"slice"|"scoop"|"tbsp"|"tsp"|"pot"|"tin"|"serving", "weight_state": "raw"|"cooked", "aisle": string, "primary_food_bank_id": string, "alt_food_bank_id": string, "is_ambiguous": boolean, "ambiguity_note": string, "kcal_100g": number, "protein_100g": number, "carbs_100g": number, "fat_100g": number, "fiber_100g": number }] }.',
+      '',
+      'Recipe Input:',
+      raw
+    ].join('\n');
+
+    const schema = {
+      type: 'OBJECT',
+      properties: {
+        recipe_name: { type: 'STRING' },
+        stated_servings: { type: 'NUMBER' },
+        athlete_servings: { type: 'NUMBER' },
+        portion_rationale: { type: 'STRING' },
+        default_slot: { type: 'STRING', enum: ['breakfast', 'lunch', 'dinner', 'snacks'] },
+        items: {
+          type: 'ARRAY',
+          items: {
+            type: 'OBJECT',
+            properties: {
+              name: { type: 'STRING' },
+              qty: { type: 'NUMBER' },
+              unit: { type: 'STRING', enum: global.MacroDB.UNITS },
+              weight_state: { type: 'STRING', enum: ['raw', 'cooked'] },
+              aisle: { type: 'STRING', enum: global.MacroDB.AISLES },
+              primary_food_bank_id: { type: 'STRING' },
+              alt_food_bank_id: { type: 'STRING' },
+              is_ambiguous: { type: 'BOOLEAN' },
+              ambiguity_note: { type: 'STRING' },
+              kcal_100g: { type: 'NUMBER' },
+              protein_100g: { type: 'NUMBER' },
+              carbs_100g: { type: 'NUMBER' },
+              fat_100g: { type: 'NUMBER' },
+              fiber_100g: { type: 'NUMBER' }
+            },
+            required: ['name', 'qty', 'unit', 'weight_state', 'aisle', 'kcal_100g', 'protein_100g', 'carbs_100g', 'fat_100g', 'fiber_100g']
+          }
+        }
+      },
+      required: ['recipe_name', 'stated_servings', 'athlete_servings', 'items']
+    };
+
+    const res = await callGemini({
+      parts: [{ text: prompt }],
+      schema,
+      tools: hasUrl ? [{ urlContext: {} }] : undefined,
+      apiKey,
+      model
+    });
+
+    const items = (res.items || []).map(it => resolveParsedIngredient(it, foodBank));
+    if (items.length === 0) {
+      throw new Error('Could not extract ingredients from that link — try copying and pasting the recipe text directly.');
+    }
+
+    const stated = Math.max(1, Math.round(Number(res.stated_servings) || 1));
+    const athlete = Math.max(1, Math.round(Number(res.athlete_servings) || stated));
+
+    return {
+      recipe_name: res.recipe_name || 'Imported Recipe',
+      stated_servings: stated,
+      athlete_servings: athlete,
+      portion_rationale: res.portion_rationale || '',
+      default_slot: res.default_slot || 'dinner',
+      items
+    };
+  }
+
+  // ==================== PLATE PHOTO VISION -> UK COFID ENRICHMENT ====================
   async function analyzePlatePhotos({ mainBase64, sideBase64, crockeryLabel, note, apiKey, model }) {
     const parts = [{ inlineData: { mimeType: 'image/jpeg', data: mainBase64 } }];
     if (sideBase64) {
@@ -486,7 +798,7 @@
     };
   }
 
-  // Back-of-Pack UK Nutrition Label OCR (includes sugars_100g)
+  // ==================== BACK-OF-PACK UK NUTRITION LABEL OCR ====================
   async function extractNutritionLabelOcr({ base64, apiKey, model }) {
     const prompt = [
       'Read the UK back-of-pack nutrition table from this photo with strict accuracy.',
@@ -538,7 +850,7 @@
     };
   }
 
-  // Zepp Smartwatch App Sleep Screenshot OCR (single night or weekly view)
+  // ==================== ZEPP SMARTWATCH SLEEP SCREENSHOT OCR ====================
   async function extractZeppSleepFromScreenshot({ base64, referenceDate, apiKey, model }) {
     const prompt = [
       'You are reading a screenshot from the Zepp smartwatch sleep tracking app (or similar wearable sleep summary).',
@@ -593,7 +905,7 @@
     };
   }
 
-  // AI Plan & Morning Energy Coach
+  // ==================== AI PLAN & MORNING ENERGY COACH ====================
   async function runAiNutritionCoach({ mode, profile, targets, recentDays, nutrientAudit, weekSummary, meals, apiKey, model }) {
     const flaggedNutrients = (nutrientAudit || [])
       .filter(n => n.status === 'low' || n.status === 'warn' || n.status === 'high')
@@ -672,6 +984,8 @@
     searchUsda,
     BarcodeScanner,
     parseSleepCsv,
+    parseSpokenMeal,
+    parseRecipeInput,
     analyzePlatePhotos,
     extractNutritionLabelOcr,
     extractZeppSleepFromScreenshot,

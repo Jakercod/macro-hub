@@ -1,13 +1,13 @@
 {
   "name": "MacroHub — Precision Nutrition & Muscle Tracker",
   "short_name": "MacroHub",
-  "description": "Offline-first UK meal prep, macro & micronutrient tracker with barcode, OCR, photo logging, and adaptive TDEE.",
+  "description": "Offline-first UK nutrition tracker with Food Bank, Voice Logging, Recipe Importer, Adaptive TDEE, and Micronutrient Audit.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
+  "background_color": "#090e1a",
+  "theme_color": "#090e1a",
   "orientation": "portrait-primary",
-  "background_color": "#0b1120",
-  "theme_color": "#0b1120",
   "icons": [
     {
       "src": "./icon.svg",
@@ -15,5 +15,14 @@
       "type": "image/svg+xml",
       "purpose": "any maskable"
     }
-  ]
+  ],
+  "share_target": {
+    "action": "./index.html",
+    "method": "GET",
+    "params": {
+      "title": "shared_title",
+      "text": "shared_text",
+      "url": "shared_url"
+    }
+  }
 }

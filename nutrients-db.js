@@ -1,4 +1,4 @@
-/* MacroHub — Offline UK CoFID Database, Athlete Nutrient Bands & Starter Data */
+/* MacroHub — Offline UK CoFID Database, Food Bank Schema, Raw/Cooked Helpers & Athlete Bands */
 (function (global) {
   'use strict';
 
@@ -36,6 +36,16 @@
     'potassium', 'zinc', 'vitC', 'vitD', 'vitB12', 'folate', 'omega3'
   ];
 
+  // Cooked-to-raw weight multipliers (e.g. 100g raw chicken -> 75g cooked; 100g dry rice -> 280g cooked)
+  const RAW_COOKED_FACTORS = {
+    meat: 0.75,
+    fish: 0.80,
+    rice: 2.80,
+    pasta: 2.30,
+    oats: 3.00,
+    none: 1.0
+  };
+
   function emptyMicros() {
     return {
       satFat: 0, salt: 0, freeSugars: 0, iron: 0, calcium: 0, magnesium: 0,
@@ -55,7 +65,12 @@
     weetabix: 19,
     biscuit: 19,
     slice: 40,
+    bread: 40,
     rasher: 25,
+    breast: 165,
+    thigh: 120,
+    steak: 150,
+    fillet: 150,
     scoop: 30,
     tbsp: 15,
     tsp: 5,
@@ -69,14 +84,15 @@
   // ==================== UK COFID CORE OFFLINE DATABASE (PER 100g / 100ml) ====================
   // Units: kcal, protein(g), carbs(g), fat(g), fiber(g), satFat(g), salt(g), freeSugars(g),
   // iron(mg), calcium(mg), magnesium(mg), potassium(mg), zinc(mg), vitC(mg), vitD(µg), vitB12(µg), folate(µg), omega3(g)
-  // Note: Whole fruits, plain milk, and plain yoghurt have 0g free sugars (intrinsic sugars only).
   const UK_COFID_DB = [
     // Meat & Fish
-    { id: 'cof_chicken_breast', name: 'Chicken Breast Fillet (Raw)', aisle: 'Meat & Fish', kw: ['chicken breast', 'chicken fillet'], kcal: 110, protein: 24.0, carbs: 0, fat: 1.5, fiber: 0, satFat: 0.4, salt: 0.15, freeSugars: 0, iron: 0.5, calcium: 6, magnesium: 28, potassium: 340, zinc: 0.7, vitC: 0, vitD: 0.1, vitB12: 0.3, folate: 7, omega3: 0.03 },
+    { id: 'cof_chicken_breast', name: 'Chicken Breast Fillet (Raw)', aisle: 'Meat & Fish', kw: ['chicken breast', 'chicken fillet', 'chicken'], kcal: 110, protein: 24.0, carbs: 0, fat: 1.5, fiber: 0, satFat: 0.4, salt: 0.15, freeSugars: 0, iron: 0.5, calcium: 6, magnesium: 28, potassium: 340, zinc: 0.7, vitC: 0, vitD: 0.1, vitB12: 0.3, folate: 7, omega3: 0.03 },
     { id: 'cof_chicken_thigh', name: 'Chicken Thigh (Skinless, Raw)', aisle: 'Meat & Fish', kw: ['chicken thigh'], kcal: 132, protein: 20.0, carbs: 0, fat: 5.8, fiber: 0, satFat: 1.6, salt: 0.2, freeSugars: 0, iron: 0.9, calcium: 9, magnesium: 23, potassium: 270, zinc: 1.8, vitC: 0, vitD: 0.2, vitB12: 0.5, folate: 9, omega3: 0.06 },
-    { id: 'cof_turkey_breast', name: 'Turkey Breast / Mince (Lean)', aisle: 'Meat & Fish', kw: ['turkey breast', 'turkey mince'], kcal: 108, protein: 24.2, carbs: 0, fat: 1.2, fiber: 0, satFat: 0.3, salt: 0.16, freeSugars: 0, iron: 0.6, calcium: 8, magnesium: 27, potassium: 315, zinc: 1.4, vitC: 0, vitD: 0.2, vitB12: 1.0, folate: 8, omega3: 0.04 },
+    { id: 'cof_turkey_breast', name: 'Turkey Breast / Mince (Lean, Raw)', aisle: 'Meat & Fish', kw: ['turkey breast', 'turkey mince', 'turkey'], kcal: 108, protein: 24.2, carbs: 0, fat: 1.2, fiber: 0, satFat: 0.3, salt: 0.16, freeSugars: 0, iron: 0.6, calcium: 8, magnesium: 27, potassium: 315, zinc: 1.4, vitC: 0, vitD: 0.2, vitB12: 1.0, folate: 8, omega3: 0.04 },
     { id: 'cof_turkey_bacon', name: 'Turkey Bacon Rashers', aisle: 'Meat & Fish', kw: ['turkey bacon'], kcal: 140, protein: 21.0, carbs: 1.5, fat: 5.0, fiber: 0, satFat: 1.5, salt: 2.3, freeSugars: 0.8, iron: 1.1, calcium: 12, magnesium: 20, potassium: 280, zinc: 1.8, vitC: 0, vitD: 0.2, vitB12: 0.9, folate: 5, omega3: 0.05 },
-    { id: 'cof_beef_5', name: '5% Fat Lean Beef Mince (Raw)', aisle: 'Meat & Fish', kw: ['beef mince', '5% beef', 'lean beef', 'steak', 'sirloin'], kcal: 124, protein: 21.5, carbs: 0, fat: 4.5, fiber: 0, satFat: 1.9, salt: 0.18, freeSugars: 0, iron: 2.2, calcium: 7, magnesium: 22, potassium: 350, zinc: 4.5, vitC: 0, vitD: 0.5, vitB12: 2.2, folate: 10, omega3: 0.08 },
+    { id: 'cof_pork_loin_lean', name: 'Pork Loin Steak / Medallion (Lean, Raw)', aisle: 'Meat & Fish', kw: ['pork loin', 'pork medallion', 'lean pork', 'pork'], kcal: 110, protein: 23.2, carbs: 0, fat: 1.9, fiber: 0, satFat: 0.6, salt: 0.12, freeSugars: 0, iron: 0.44, calcium: 5, magnesium: 26, potassium: 380, zinc: 1.5, vitC: 0, vitD: 0.6, vitB12: 0.5, folate: 4, omega3: 0.02 },
+    { id: 'cof_pork_chop', name: 'Pork Loin Chop / Steak (Lean & Fat, Raw)', aisle: 'Meat & Fish', kw: ['pork chop', 'pork steak', 'pork shoulder'], kcal: 187, protein: 21.0, carbs: 0, fat: 11.0, fiber: 0, satFat: 4.1, salt: 0.12, freeSugars: 0, iron: 0.45, calcium: 5, magnesium: 23, potassium: 360, zinc: 1.4, vitC: 0, vitD: 0.6, vitB12: 0.5, folate: 4, omega3: 0.04 },
+    { id: 'cof_beef_5', name: '5% Fat Lean Beef Mince (Raw)', aisle: 'Meat & Fish', kw: ['beef mince', '5% beef', 'lean beef', 'steak', 'sirloin', 'beef'], kcal: 124, protein: 21.5, carbs: 0, fat: 4.5, fiber: 0, satFat: 1.9, salt: 0.18, freeSugars: 0, iron: 2.2, calcium: 7, magnesium: 22, potassium: 350, zinc: 4.5, vitC: 0, vitD: 0.5, vitB12: 2.2, folate: 10, omega3: 0.08 },
     { id: 'cof_pork_sausage', name: 'Pork Sausages (Standard UK)', aisle: 'Meat & Fish', kw: ['sausage', 'pork sausage'], kcal: 278, protein: 14.0, carbs: 7.5, fat: 21.5, fiber: 0.8, satFat: 7.8, salt: 1.7, freeSugars: 1.2, iron: 1.1, calcium: 25, magnesium: 16, potassium: 220, zinc: 1.8, vitC: 0, vitD: 0.7, vitB12: 1.1, folate: 5, omega3: 0.12 },
     { id: 'cof_salmon', name: 'Scottish Salmon Fillet (Raw)', aisle: 'Meat & Fish', kw: ['salmon'], kcal: 208, protein: 20.2, carbs: 0, fat: 14.0, fiber: 0, satFat: 2.6, salt: 0.12, freeSugars: 0, iron: 0.4, calcium: 21, magnesium: 27, potassium: 360, zinc: 0.6, vitC: 0, vitD: 8.6, vitB12: 4.1, folate: 26, omega3: 2.2 },
     { id: 'cof_mackerel', name: 'Mackerel Fillet (Smoked / Fresh)', aisle: 'Meat & Fish', kw: ['mackerel'], kcal: 245, protein: 19.0, carbs: 0, fat: 18.5, fiber: 0, satFat: 4.0, salt: 0.8, freeSugars: 0, iron: 1.0, calcium: 15, magnesium: 30, potassium: 360, zinc: 0.9, vitC: 0, vitD: 8.2, vitB12: 8.7, folate: 5, omega3: 2.6 },
@@ -94,7 +110,7 @@
     { id: 'cof_cheddar', name: 'Mature Cheddar Cheese', aisle: 'Dairy & Eggs', kw: ['cheddar', 'mature cheese', 'cheese'], kcal: 416, protein: 25.4, carbs: 0.1, fat: 34.9, fiber: 0, satFat: 21.7, salt: 1.8, freeSugars: 0, iron: 0.3, calcium: 739, magnesium: 29, potassium: 75, zinc: 4.1, vitC: 0, vitD: 0.3, vitB12: 2.4, folate: 33, omega3: 0.25 },
     { id: 'cof_light_cheddar', name: 'Light / 30% Less Fat Cheddar', aisle: 'Dairy & Eggs', kw: ['light cheddar', 'reduced fat cheddar'], kcal: 310, protein: 31.5, carbs: 0.5, fat: 20.0, fiber: 0, satFat: 12.5, salt: 1.75, freeSugars: 0, iron: 0.3, calcium: 820, magnesium: 32, potassium: 85, zinc: 4.5, vitC: 0, vitD: 0.2, vitB12: 2.5, folate: 30, omega3: 0.15 },
     { id: 'cof_cream_cheese', name: 'Light Soft Cream Cheese', aisle: 'Dairy & Eggs', kw: ['cream cheese', 'philadelphia'], kcal: 160, protein: 8.0, carbs: 4.8, fat: 12.0, fiber: 0, satFat: 7.8, salt: 0.75, freeSugars: 0, iron: 0.1, calcium: 110, magnesium: 10, potassium: 140, zinc: 0.6, vitC: 0, vitD: 0.1, vitB12: 0.4, folate: 12, omega3: 0.05 },
-    { id: 'cof_butter', name: 'Salted Butter', aisle: 'Dairy & Eggs', kw: ['butter'], kcal: 744, protein: 0.6, carbs: 0.6, fat: 82.2, fiber: 0, satFat: 52.1, salt: 1.6, freeSugars: 0, iron: 0.05, calcium: 18, magnesium: 2, potassium: 27, zinc: 0.1, vitC: 0, vitD: 0.9, vitB12: 0.2, folate: 0, omega3: 0.45 },
+    { id: 'cof_butter', name: 'Salted Butter', aisle: 'Dairy & Eggs', kw: ['butter', 'buttered', 'lurpak'], kcal: 744, protein: 0.6, carbs: 0.6, fat: 82.2, fiber: 0, satFat: 52.1, salt: 1.6, freeSugars: 0, iron: 0.05, calcium: 18, magnesium: 2, potassium: 27, zinc: 0.1, vitC: 0, vitD: 0.9, vitB12: 0.2, folate: 0, omega3: 0.45 },
 
     // Grains, Bakery & Cupboards
     { id: 'cof_whey', name: 'Whey Protein Powder', aisle: 'Cupboards & Grains', kw: ['whey', 'protein powder', 'protein shake'], kcal: 400, protein: 80.0, carbs: 7.0, fat: 6.5, fiber: 0.5, satFat: 3.5, salt: 0.5, freeSugars: 2.0, iron: 1.0, calcium: 450, magnesium: 65, potassium: 480, zinc: 1.2, vitC: 0, vitD: 0, vitB12: 1.8, folate: 15, omega3: 0.05 },
@@ -104,8 +120,9 @@
     { id: 'cof_rice_cooked', name: 'Boiled White / Basmati Rice (Cooked)', aisle: 'Cupboards & Grains', kw: ['cooked rice', 'boiled rice'], kcal: 130, protein: 2.8, carbs: 28.5, fat: 0.3, fiber: 0.5, satFat: 0.08, salt: 0.01, freeSugars: 0, iron: 0.2, calcium: 5, magnesium: 12, potassium: 42, zinc: 0.5, vitC: 0, vitD: 0, vitB12: 0, folate: 7, omega3: 0.01 },
     { id: 'cof_pasta_dry', name: 'Penne / Durum Pasta (Dry)', aisle: 'Cupboards & Grains', kw: ['pasta', 'penne', 'spaghetti'], kcal: 356, protein: 12.0, carbs: 72.0, fat: 1.8, fiber: 3.5, satFat: 0.4, salt: 0.02, freeSugars: 0, iron: 1.6, calcium: 24, magnesium: 52, potassium: 220, zinc: 1.5, vitC: 0, vitD: 0, vitB12: 0, folate: 28, omega3: 0.03 },
     { id: 'cof_pasta_cooked', name: 'Boiled Pasta (Cooked)', aisle: 'Cupboards & Grains', kw: ['cooked pasta', 'boiled pasta'], kcal: 155, protein: 5.2, carbs: 31.0, fat: 0.8, fiber: 1.5, satFat: 0.15, salt: 0.01, freeSugars: 0, iron: 0.7, calcium: 10, magnesium: 22, potassium: 95, zinc: 0.6, vitC: 0, vitD: 0, vitB12: 0, folate: 12, omega3: 0.01 },
+    { id: 'cof_white_bread', name: 'White Sliced / Toastie Bread (e.g. Warburtons)', aisle: 'Bakery', kw: ['white bread', 'warburtons', 'toastie', 'white slice', 'bread'], kcal: 244, protein: 9.1, carbs: 46.4, fat: 2.0, fiber: 2.3, satFat: 0.5, salt: 1.0, freeSugars: 3.0, iron: 1.7, calcium: 120, magnesium: 26, potassium: 120, zinc: 0.8, vitC: 0, vitD: 0, vitB12: 0, folate: 24, omega3: 0.03 },
     { id: 'cof_wholemeal_bread', name: 'Wholemeal Bread', aisle: 'Bakery', kw: ['wholemeal bread', 'wholemeal toast', 'brown bread'], kcal: 233, protein: 10.0, carbs: 40.0, fat: 2.5, fiber: 6.8, satFat: 0.6, salt: 0.98, freeSugars: 1.8, iron: 2.4, calcium: 110, magnesium: 76, potassium: 230, zinc: 1.8, vitC: 0, vitD: 0, vitB12: 0, folate: 40, omega3: 0.08 },
-    { id: 'cof_sourdough', name: 'Sourdough Bread', aisle: 'Bakery', kw: ['sourdough', 'white bread', 'toast'], kcal: 255, protein: 9.0, carbs: 49.0, fat: 1.7, fiber: 3.8, satFat: 0.4, salt: 1.05, freeSugars: 1.0, iron: 1.8, calcium: 95, magnesium: 32, potassium: 135, zinc: 0.9, vitC: 0, vitD: 0, vitB12: 0, folate: 28, omega3: 0.04 },
+    { id: 'cof_sourdough', name: 'Sourdough Bread', aisle: 'Bakery', kw: ['sourdough', 'toast'], kcal: 255, protein: 9.0, carbs: 49.0, fat: 1.7, fiber: 3.8, satFat: 0.4, salt: 1.05, freeSugars: 1.0, iron: 1.8, calcium: 95, magnesium: 32, potassium: 135, zinc: 0.9, vitC: 0, vitD: 0, vitB12: 0, folate: 28, omega3: 0.04 },
     { id: 'cof_bagel', name: 'Wholemeal Bagel', aisle: 'Bakery', kw: ['wholemeal bagel'], kcal: 285, protein: 11.5, carbs: 55.0, fat: 1.8, fiber: 5.3, satFat: 0.4, salt: 0.95, freeSugars: 3.5, iron: 2.3, calcium: 90, magnesium: 55, potassium: 195, zinc: 1.5, vitC: 0, vitD: 0, vitB12: 0, folate: 38, omega3: 0.05 },
     { id: 'cof_white_bagel', name: 'Plain / White Bagel (Fast Training Carbs)', aisle: 'Bakery', kw: ['white bagel', 'plain bagel', 'bagel'], kcal: 270, protein: 9.8, carbs: 53.0, fat: 1.5, fiber: 2.4, satFat: 0.3, salt: 1.0, freeSugars: 4.2, iron: 2.0, calcium: 80, magnesium: 25, potassium: 110, zinc: 0.9, vitC: 0, vitD: 0, vitB12: 0, folate: 26, omega3: 0.02 },
     { id: 'cof_wrap', name: 'Wholemeal Tortilla Wrap', aisle: 'Bakery', kw: ['tortilla', 'wrap', 'fajita'], kcal: 305, protein: 9.8, carbs: 51.0, fat: 6.2, fiber: 6.0, satFat: 1.4, salt: 1.15, freeSugars: 2.2, iron: 2.2, calcium: 110, magnesium: 48, potassium: 185, zinc: 1.3, vitC: 0, vitD: 0, vitB12: 0, folate: 32, omega3: 0.06 },
@@ -116,7 +133,7 @@
     { id: 'cof_almonds', name: 'Roasted Almonds', aisle: 'Cupboards & Grains', kw: ['almond', 'nuts'], kcal: 600, protein: 21.2, carbs: 10.0, fat: 51.5, fiber: 11.4, satFat: 4.1, salt: 0.02, freeSugars: 0, iron: 3.5, calcium: 260, magnesium: 270, potassium: 730, zinc: 3.2, vitC: 0, vitD: 0, vitB12: 0, folate: 48, omega3: 0.02 },
     { id: 'cof_pumpkin_seeds', name: 'Pumpkin Seeds', aisle: 'Cupboards & Grains', kw: ['pumpkin seed', 'seeds'], kcal: 574, protein: 30.0, carbs: 11.0, fat: 49.0, fiber: 6.0, satFat: 8.7, salt: 0.04, freeSugars: 0, iron: 8.8, calcium: 46, magnesium: 550, potassium: 800, zinc: 7.8, vitC: 2, vitD: 0, vitB12: 0, folate: 58, omega3: 0.12 },
     { id: 'cof_chia', name: 'Chia / Flax Seeds', aisle: 'Cupboards & Grains', kw: ['chia', 'flax', 'linseed'], kcal: 486, protein: 16.5, carbs: 8.0, fat: 31.0, fiber: 34.0, satFat: 3.3, salt: 0.04, freeSugars: 0, iron: 7.7, calcium: 630, magnesium: 335, potassium: 410, zinc: 4.6, vitC: 1.6, vitD: 0, vitB12: 0, folate: 49, omega3: 17.8 },
-    { id: 'cof_olive_oil', name: 'Extra Virgin Olive Oil', aisle: 'Cupboards & Grains', kw: ['olive oil', 'oil'], kcal: 884, protein: 0, carbs: 0, fat: 100.0, fiber: 0, satFat: 14.0, salt: 0, freeSugars: 0, iron: 0.5, calcium: 1, magnesium: 0, potassium: 1, zinc: 0, vitC: 0, vitD: 0, vitB12: 0, folate: 0, omega3: 0.76 },
+    { id: 'cof_olive_oil', name: 'Extra Virgin Olive Oil', aisle: 'Cupboards & Grains', kw: ['olive oil', 'vegetable oil', 'rapeseed oil', 'oil'], kcal: 884, protein: 0, carbs: 0, fat: 100.0, fiber: 0, satFat: 14.0, salt: 0, freeSugars: 0, iron: 0.5, calcium: 1, magnesium: 0, potassium: 1, zinc: 0, vitC: 0, vitD: 0, vitB12: 0, folate: 0, omega3: 0.76 },
     { id: 'cof_honey', name: 'Clear Honey', aisle: 'Cupboards & Grains', kw: ['honey', 'syrup'], kcal: 304, protein: 0.3, carbs: 82.0, fat: 0, fiber: 0, satFat: 0, salt: 0.01, freeSugars: 82.0, iron: 0.4, calcium: 6, magnesium: 2, potassium: 52, zinc: 0.2, vitC: 0.5, vitD: 0, vitB12: 0, folate: 2, omega3: 0 },
     { id: 'cof_jam', name: 'Strawberry / Fruit Jam', aisle: 'Cupboards & Grains', kw: ['jam', 'preserve'], kcal: 250, protein: 0.4, carbs: 61.0, fat: 0.1, fiber: 1.0, satFat: 0, salt: 0.02, freeSugars: 58.0, iron: 0.3, calcium: 12, magnesium: 5, potassium: 60, zinc: 0.1, vitC: 5, vitD: 0, vitB12: 0, folate: 4, omega3: 0 },
     { id: 'cof_sports_drink', name: 'Isotonic Sports Drink (e.g. Lucozade Sport)', aisle: 'Cupboards & Grains', kw: ['lucozade', 'sports drink', 'isotonic', 'gatorade', 'powerade'], kcal: 28, protein: 0, carbs: 6.4, fat: 0, fiber: 0, satFat: 0, salt: 0.13, freeSugars: 3.5, iron: 0, calcium: 0, magnesium: 0, potassium: 15, zinc: 0, vitC: 0, vitD: 0, vitB12: 0, folate: 0, omega3: 0 },
@@ -124,9 +141,22 @@
     { id: 'cof_sweetcorn', name: 'Sweetcorn (Tinned, Drained)', aisle: 'Cupboards & Grains', kw: ['sweetcorn', 'corn'], kcal: 90, protein: 3.1, carbs: 16.5, fat: 1.5, fiber: 3.0, satFat: 0.25, salt: 0.25, freeSugars: 0, iron: 0.5, calcium: 4, magnesium: 22, potassium: 210, zinc: 0.6, vitC: 4, vitD: 0, vitB12: 0, folate: 42, omega3: 0.02 },
     { id: 'cof_light_mayo', name: 'Light Mayonnaise', aisle: 'Cupboards & Grains', kw: ['mayo', 'mayonnaise'], kcal: 265, protein: 0.9, carbs: 8.5, fat: 25.0, fiber: 0.2, satFat: 2.0, salt: 1.5, freeSugars: 4.5, iron: 0.2, calcium: 10, magnesium: 3, potassium: 20, zinc: 0.1, vitC: 0, vitD: 0.2, vitB12: 0.1, folate: 4, omega3: 1.2 },
 
+    // Herbs, Spices & Recipe Seasonings (Per 100g — small tsp portions still add iron, potassium, sodium & calories)
+    { id: 'cof_garlic_powder', name: 'Garlic Powder / Granules', aisle: 'Cupboards & Grains', kw: ['garlic powder', 'garlic granules'], kcal: 331, protein: 16.5, carbs: 72.7, fat: 0.7, fiber: 9.0, satFat: 0.2, salt: 0.15, freeSugars: 0, iron: 5.6, calcium: 79, magnesium: 77, potassium: 1193, zinc: 3.0, vitC: 1, vitD: 0, vitB12: 0, folate: 47, omega3: 0.04 },
+    { id: 'cof_paprika', name: 'Smoked / Sweet Paprika', aisle: 'Cupboards & Grains', kw: ['paprika', 'smoked paprika', 'cayenne'], kcal: 282, protein: 14.1, carbs: 53.9, fat: 12.9, fiber: 34.9, satFat: 2.1, salt: 0.17, freeSugars: 0, iron: 21.1, calcium: 229, magnesium: 178, potassium: 2280, zinc: 4.3, vitC: 1, vitD: 0, vitB12: 0, folate: 49, omega3: 0.6 },
+    { id: 'cof_dried_herbs', name: 'Mixed Dried Herbs / Oregano / Basil', aisle: 'Cupboards & Grains', kw: ['oregano', 'basil', 'thyme', 'rosemary', 'mixed herbs', 'italian herbs', 'parsley', 'coriander'], kcal: 265, protein: 9.0, carbs: 60.0, fat: 4.3, fiber: 42.5, satFat: 1.5, salt: 0.06, freeSugars: 0, iron: 36.8, calcium: 1597, magnesium: 270, potassium: 1260, zinc: 3.9, vitC: 2, vitD: 0, vitB12: 0, folate: 237, omega3: 0.6 },
+    { id: 'cof_cumin_curry', name: 'Ground Cumin / Curry / Chilli Powder', aisle: 'Cupboards & Grains', kw: ['cumin', 'curry powder', 'chilli powder', 'garam masala', 'turmeric', 'fajita seasoning', 'cajun'], kcal: 325, protein: 14.0, carbs: 55.0, fat: 14.0, fiber: 28.0, satFat: 1.6, salt: 0.42, freeSugars: 0, iron: 29.0, calcium: 520, magnesium: 260, potassium: 1450, zinc: 4.1, vitC: 1, vitD: 0, vitB12: 0, folate: 35, omega3: 0.3 },
+    { id: 'cof_black_pepper', name: 'Ground Black Pepper', aisle: 'Cupboards & Grains', kw: ['black pepper', 'peppercorn'], kcal: 251, protein: 10.4, carbs: 63.9, fat: 3.3, fiber: 25.3, satFat: 1.4, salt: 0.05, freeSugars: 0, iron: 9.7, calcium: 443, magnesium: 171, potassium: 1329, zinc: 1.2, vitC: 0, vitD: 0, vitB12: 0, folate: 17, omega3: 0.15 },
+    { id: 'cof_salt', name: 'Table / Sea Salt', aisle: 'Cupboards & Grains', kw: ['sea salt', 'table salt', 'pinch of salt', 'salt'], kcal: 0, protein: 0, carbs: 0, fat: 0, fiber: 0, satFat: 0, salt: 99.8, freeSugars: 0, iron: 0.3, calcium: 24, magnesium: 1, potassium: 8, zinc: 0.1, vitC: 0, vitD: 0, vitB12: 0, folate: 0, omega3: 0 },
+    { id: 'cof_soy_sauce', name: 'Light / Dark Soy Sauce', aisle: 'Cupboards & Grains', kw: ['soy sauce', 'teriyaki'], kcal: 53, protein: 8.1, carbs: 4.9, fat: 0.6, fiber: 0.8, satFat: 0.1, salt: 14.2, freeSugars: 1.5, iron: 1.5, calcium: 33, magnesium: 74, potassium: 435, zinc: 0.9, vitC: 0, vitD: 0, vitB12: 0, folate: 14, omega3: 0.02 },
+    { id: 'cof_tomato_puree', name: 'Tomato Puree (Double Concentrated)', aisle: 'Cupboards & Grains', kw: ['tomato puree', 'tomato paste'], kcal: 82, protein: 4.3, carbs: 18.9, fat: 0.5, fiber: 4.1, satFat: 0.1, salt: 0.15, freeSugars: 0, iron: 3.0, calcium: 36, magnesium: 42, potassium: 1014, zinc: 0.6, vitC: 22, vitD: 0, vitB12: 0, folate: 12, omega3: 0.02 },
+    { id: 'cof_stock_cube', name: 'Chicken / Beef Stock Cube (Dry Weight)', aisle: 'Cupboards & Grains', kw: ['stock cube', 'bouillon', 'gravy granules'], kcal: 235, protein: 12.0, carbs: 24.0, fat: 9.5, fiber: 0.5, satFat: 4.5, salt: 42.0, freeSugars: 4.0, iron: 1.2, calcium: 40, magnesium: 25, potassium: 320, zinc: 0.5, vitC: 0, vitD: 0, vitB12: 0.3, folate: 5, omega3: 0.05 },
+    { id: 'cof_sweet_chilli', name: 'Sweet Chilli / BBQ Sauce', aisle: 'Cupboards & Grains', kw: ['sweet chilli', 'bbq sauce', 'ketchup', 'sriracha', 'peri peri sauce'], kcal: 165, protein: 0.8, carbs: 39.0, fat: 0.3, fiber: 1.0, satFat: 0.05, salt: 2.4, freeSugars: 35.0, iron: 0.5, calcium: 15, magnesium: 12, potassium: 190, zinc: 0.2, vitC: 6, vitD: 0, vitB12: 0, folate: 6, omega3: 0.01 },
+
     // Produce & Frozen
     { id: 'cof_potato', name: 'Baking / White Potato (Raw)', aisle: 'Produce', kw: ['potato', 'jacket potato', 'mash'], kcal: 84, protein: 2.1, carbs: 18.5, fat: 0.15, fiber: 1.8, satFat: 0.04, salt: 0.02, freeSugars: 0, iron: 0.5, calcium: 7, magnesium: 20, potassium: 420, zinc: 0.3, vitC: 11, vitD: 0, vitB12: 0, folate: 22, omega3: 0.01 },
     { id: 'cof_sweet_potato', name: 'Sweet Potato (Raw)', aisle: 'Produce', kw: ['sweet potato'], kcal: 87, protein: 1.4, carbs: 19.8, fat: 0.2, fiber: 2.8, satFat: 0.06, salt: 0.08, freeSugars: 0, iron: 0.6, calcium: 24, magnesium: 18, potassium: 370, zinc: 0.3, vitC: 20, vitD: 0, vitB12: 0, folate: 14, omega3: 0.01 },
+    { id: 'cof_onion_garlic', name: 'Brown / Red Onion & Fresh Garlic', aisle: 'Produce', kw: ['onion', 'garlic clove', 'fresh garlic', 'shallot', 'spring onion'], kcal: 42, protein: 1.3, carbs: 9.0, fat: 0.2, fiber: 1.8, satFat: 0.04, salt: 0.01, freeSugars: 0, iron: 0.3, calcium: 25, magnesium: 11, potassium: 165, zinc: 0.2, vitC: 8, vitD: 0, vitB12: 0, folate: 19, omega3: 0.01 },
     { id: 'cof_broccoli', name: 'Broccoli Florets', aisle: 'Produce', kw: ['broccoli'], kcal: 35, protein: 3.1, carbs: 4.0, fat: 0.4, fiber: 3.0, satFat: 0.1, salt: 0.03, freeSugars: 0, iron: 1.0, calcium: 47, magnesium: 21, potassium: 340, zinc: 0.5, vitC: 79, vitD: 0, vitB12: 0, folate: 90, omega3: 0.05 },
     { id: 'cof_spinach', name: 'Baby Spinach', aisle: 'Produce', kw: ['spinach', 'greens', 'kale'], kcal: 25, protein: 2.9, carbs: 1.6, fat: 0.5, fiber: 2.4, satFat: 0.1, salt: 0.2, freeSugars: 0, iron: 2.7, calcium: 119, magnesium: 79, potassium: 558, zinc: 0.6, vitC: 28, vitD: 0, vitB12: 0, folate: 194, omega3: 0.14 },
     { id: 'cof_peas', name: 'Frozen Garden Peas', aisle: 'Frozen', kw: ['peas', 'garden peas'], kcal: 80, protein: 5.4, carbs: 12.2, fat: 0.6, fiber: 5.0, satFat: 0.1, salt: 0.02, freeSugars: 0, iron: 1.6, calcium: 28, magnesium: 30, potassium: 210, zinc: 0.8, vitC: 18, vitD: 0, vitB12: 0, folate: 58, omega3: 0.04 },
@@ -153,7 +183,7 @@
       whatItDoes: 'Repairs muscle fibres after lifting and hockey sprints, builds enzymes, and supports recovery.',
       lowMeaning: 'Slows recovery between sessions, increases soreness, and limits lean muscle gain. Spread ~30–35g across 4 meals.',
       highMeaning: 'Going far past ~2.2–2.5g/kg can unnecessarily blunt appetite when trying to eat 3,250+ kcal.',
-      fixes: ['Chicken Breast / 5% Beef Mince', 'Whey Protein Shake', '0% Greek Yoghurt or Cottage Cheese', '4-Egg Omelette']
+      fixes: ['Chicken Breast / Pork Loin / 5% Beef', 'Whey Protein Shake', '0% Greek Yoghurt or Cottage Cheese', '4-Egg Omelette']
     },
     carbs: {
       key: 'carbs', label: 'Carbohydrates', unit: 'g', category: 'macro', mode: 'min',
@@ -181,7 +211,7 @@
       whatItDoes: 'Normal in moderate amounts, while keeping it <=10% of daily calories supports long-term cardiovascular health.',
       lowMeaning: 'Leaves more calorie room for anti-inflammatory unsaturated and omega-3 fats.',
       highMeaning: 'Consistently above ~10% of daily calories (butter, heavy cheese, sausages) can push LDL cholesterol upward over time.',
-      fixes: ['Use 5% Lean Beef Mince', 'Cook with Extra Virgin Olive Oil', 'Swap some Cheddar for Light Cheddar or Avocado']
+      fixes: ['Use 5% Lean Beef Mince or Lean Pork Loin', 'Cook with Extra Virgin Olive Oil', 'Swap some Cheddar for Light Cheddar or Avocado']
     },
     salt: {
       key: 'salt', label: 'Salt (Sodium)', unit: 'g', category: 'micro', mode: 'band', energyCritical: true,
@@ -285,15 +315,15 @@
       fat: Number(macroTargets && macroTargets.fat) || 90,
       fiber: Number(macroTargets && macroTargets.fiber) || 35,
       satFat: Math.round((kcal * 0.10) / 9),
-      salt: hockey ? 8.5 : 7.5, // midpoint of active salt band (full band in getNutrientBand)
-      freeSugars: Math.round((kcal * 0.10) / 4), // informational reference only (mode: 'info')
+      salt: hockey ? 8.5 : 7.5,
+      freeSugars: Math.round((kcal * 0.10) / 4),
       iron: sex === 'female' ? 14.8 : 8.7,
-      calcium: 1000, // Athlete target
-      magnesium: sex === 'female' ? 310 : 400, // Athlete male target 400 mg
+      calcium: 1000,
+      magnesium: sex === 'female' ? 310 : 400,
       potassium: 3500,
       zinc: sex === 'female' ? 7.0 : 9.5,
-      vitC: sex === 'female' ? 75 : 90, // Athlete male target 90 mg
-      vitD: 25, // Athlete target 25 µg (1,000 IU)
+      vitC: sex === 'female' ? 75 : 90,
+      vitD: 25,
       vitB12: 1.5,
       folate: 200,
       omega3: 1.1
@@ -346,7 +376,7 @@
     };
   }
 
-  // ==================== COFID MATCHING & SCALING ====================
+  // ==================== COFID MATCHING, UNIT WEIGHTS & RAW/COOKED CONVERSION ====================
   function matchCofidFood(name) {
     const clean = String(name || '').toLowerCase().trim();
     if (!clean) return null;
@@ -379,17 +409,48 @@
     return bestScore >= 3 ? best : null;
   }
 
+  function inferUnitWeightHint(name, unit) {
+    const u = String(unit || 'unit').toLowerCase();
+    if (u === 'g' || u === 'ml') return 1;
+    const lower = String(name || '').toLowerCase();
+    if (u === 'unit' || u === 'serving' || u === 'slice') {
+      for (const [k, g] of Object.entries(UNIT_GRAM_HINTS)) {
+        if (lower.includes(k)) return g;
+      }
+    }
+    return UNIT_GRAM_HINTS[u] || 80;
+  }
+
   function estimateGramsFromQtyUnit(name, qty, unit) {
     const q = Number(qty) || 0;
     const u = String(unit || 'g').toLowerCase();
     if (u === 'g' || u === 'ml') return q;
+    return q * inferUnitWeightHint(name, u);
+  }
+
+  function inferCookedFactor(name) {
     const lower = String(name || '').toLowerCase();
-    if (u === 'unit' || u === 'serving') {
-      for (const [k, g] of Object.entries(UNIT_GRAM_HINTS)) {
-        if (lower.includes(k)) return q * g;
-      }
-    }
-    return q * (UNIT_GRAM_HINTS[u] || 80);
+    if (/\b(cooked|boiled|grilled|roasted|fried|baked)\b/.test(lower)) return 1.0;
+    if (/\b(chicken|turkey|beef|pork|steak|mince|lamb|bacon|sausage)\b/.test(lower)) return RAW_COOKED_FACTORS.meat;
+    if (/\b(salmon|cod|haddock|fish|prawn|mackerel)\b/.test(lower)) return RAW_COOKED_FACTORS.fish;
+    if (/\b(rice|basmati|couscous|quinoa)\b/.test(lower)) return RAW_COOKED_FACTORS.rice;
+    if (/\b(pasta|penne|spaghetti|fusilli|macaroni)\b/.test(lower)) return RAW_COOKED_FACTORS.pasta;
+    if (/\b(oats|porridge)\b/.test(lower)) return RAW_COOKED_FACTORS.oats;
+    return 1.0;
+  }
+
+  /**
+   * Converts between raw/dry weight and cooked weight using a cooked-to-raw factor.
+   * factor < 1 (e.g. 0.75 meat): 100g raw = 75g cooked; 75g cooked = 100g raw.
+   * factor > 1 (e.g. 2.80 rice): 100g dry = 280g cooked; 280g cooked = 100g dry.
+   */
+  function convertRawCookedGrams(grams, factor, fromState, toState) {
+    const g = Number(grams) || 0;
+    const f = Number(factor) || 1;
+    if (!g || f === 1 || fromState === toState) return Math.round(g);
+    if (fromState === 'cooked' && toState === 'raw') return Math.round(g / f);
+    if (fromState === 'raw' && toState === 'cooked') return Math.round(g * f);
+    return Math.round(g);
   }
 
   function scaleCofidNutrients(cofidItem, grams) {
@@ -417,7 +478,6 @@
     if (hasExplicit) {
       const m = emptyMicros();
       MICRO_KEYS.forEach(k => {
-        // Backfill newly added keys like freeSugars on legacy saved ingredients
         const val = ing.micros[k];
         m[k] = (val !== undefined && val !== null) ? (Number(val) || 0) : (Number(fallback[k]) || 0);
       });
@@ -428,7 +488,7 @@
 
   function searchCofid(query) {
     const q = String(query || '').toLowerCase().trim();
-    if (!q) return UK_COFID_DB.slice(0, 12);
+    if (!q) return UK_COFID_DB.slice(0, 14);
     const terms = q.split(/\s+/).filter(Boolean);
     return UK_COFID_DB
       .map(item => {
@@ -439,8 +499,126 @@
       })
       .filter(x => x.hits > 0)
       .sort((a, b) => b.hits - a.hits)
-      .slice(0, 14)
+      .slice(0, 16)
       .map(x => x.item);
+  }
+
+  // ==================== FOOD BANK HELPERS ====================
+  function scaleFoodBankItem(fbItem, qty, unit = 'g', weightState = 'raw') {
+    const q = Math.max(0, Number(qty) || 0);
+    const u = String(unit || 'g').toLowerCase();
+    const unitG = Math.max(1, Number(fbItem && fbItem.unitGrams) || inferUnitWeightHint(fbItem && fbItem.name, u));
+    const enteredGrams = (u === 'g' || u === 'ml') ? q : q * unitG;
+
+    const baseState = (fbItem && fbItem.defaultState) || 'raw';
+    const factor = (fbItem && Number(fbItem.cookedFactor)) || inferCookedFactor(fbItem && fbItem.name);
+    const effectiveGrams = convertRawCookedGrams(enteredGrams, factor, weightState, baseState);
+    const f = effectiveGrams / 100;
+
+    const micros = emptyMicros();
+    MICRO_KEYS.forEach(k => {
+      micros[k] = Math.round((Number(fbItem && fbItem.micros && fbItem.micros[k]) || 0) * f * 100) / 100;
+    });
+
+    return {
+      enteredGrams: Math.round(enteredGrams),
+      effectiveGrams: Math.round(effectiveGrams),
+      kcal: Math.round((Number(fbItem && fbItem.kcal) || 0) * f),
+      protein: Math.round((Number(fbItem && fbItem.protein) || 0) * f * 10) / 10,
+      carbs: Math.round((Number(fbItem && fbItem.carbs) || 0) * f * 10) / 10,
+      fat: Math.round((Number(fbItem && fbItem.fat) || 0) * f * 10) / 10,
+      fiber: Math.round((Number(fbItem && fbItem.fiber) || 0) * f * 10) / 10,
+      micros
+    };
+  }
+
+  function buildFoodBankFromMeals(meals, existingBank = []) {
+    const map = new Map();
+    (Array.isArray(existingBank) ? existingBank : []).forEach(item => {
+      if (item && item.name) {
+        map.set(item.name.toLowerCase().trim(), {
+          inStock: true,
+          defaultState: 'raw',
+          unitName: 'unit',
+          unitGrams: 100,
+          cookedFactor: inferCookedFactor(item.name),
+          ...item
+        });
+      }
+    });
+
+    // Seed from ingredients inside existing meals if not already in Food Bank
+    (Array.isArray(meals) ? meals : []).forEach(meal => {
+      (meal.ingredients || []).forEach(ing => {
+        const cleanName = String(ing.name || '').trim();
+        const key = cleanName.toLowerCase();
+        if (!cleanName || map.has(key)) return;
+
+        const u = String(ing.unit || 'g').toLowerCase();
+        const unitGrams = (u === 'g' || u === 'ml')
+          ? inferUnitWeightHint(cleanName, 'unit')
+          : Math.max(5, Math.round(inferUnitWeightHint(cleanName, u)));
+        const unitName = (u === 'g' || u === 'ml') ? 'unit' : u;
+        const totalGrams = Math.max(1, estimateGramsFromQtyUnit(cleanName, ing.qty, ing.unit));
+        const multTo100 = 100 / totalGrams;
+        const resolvedMicros = resolveIngredientMicros(ing);
+        const micros100 = emptyMicros();
+        MICRO_KEYS.forEach(k => {
+          micros100[k] = Math.round((Number(resolvedMicros[k]) || 0) * multTo100 * 100) / 100;
+        });
+
+        map.set(key, {
+          id: 'fb_' + key.replace(/[^a-z0-9]+/g, '_').slice(0, 28),
+          name: cleanName,
+          brand: '',
+          barcode: '',
+          aisle: AISLES.includes(ing.aisle) ? ing.aisle : 'Other',
+          inStock: true,
+          defaultState: 'raw',
+          cookedFactor: inferCookedFactor(cleanName),
+          unitName,
+          unitGrams,
+          kcal: Math.round((Number(ing.kcal) || 0) * multTo100),
+          protein: Math.round((Number(ing.protein) || 0) * multTo100 * 10) / 10,
+          carbs: Math.round((Number(ing.carbs) || 0) * multTo100 * 10) / 10,
+          fat: Math.round((Number(ing.fat) || 0) * multTo100 * 10) / 10,
+          fiber: Math.round((Number(ing.fiber) || 0) * multTo100 * 10) / 10,
+          micros: micros100,
+          updatedAt: Date.now()
+        });
+      });
+    });
+
+    // Ensure staple household items like White Bread, Butter & Pork Loin are present on fresh installs
+    const starterStaples = [
+      { cofidId: 'cof_white_bread', name: 'White Sliced / Toastie Bread (e.g. Warburtons)', brand: 'Warburtons', unitName: 'slice', unitGrams: 40 },
+      { cofidId: 'cof_butter', name: 'Salted Butter', brand: '', unitName: 'tbsp', unitGrams: 15 },
+      { cofidId: 'cof_pork_loin_lean', name: 'Pork Loin Steak / Medallion (Lean, Raw)', brand: '', unitName: 'steak', unitGrams: 150 }
+    ];
+    starterStaples.forEach(st => {
+      if (!map.has(st.name.toLowerCase())) {
+        const c = UK_COFID_DB.find(x => x.id === st.cofidId);
+        if (c) {
+          const scaled = scaleCofidNutrients(c, 100);
+          map.set(st.name.toLowerCase(), {
+            id: 'fb_' + st.cofidId,
+            name: st.name,
+            brand: st.brand,
+            barcode: '',
+            aisle: c.aisle,
+            inStock: true,
+            defaultState: 'raw',
+            cookedFactor: inferCookedFactor(st.name),
+            unitName: st.unitName,
+            unitGrams: st.unitGrams,
+            ...scaled,
+            updatedAt: Date.now()
+          });
+        }
+      }
+    });
+
+    return Array.from(map.values());
   }
 
   function buildIngredient(name, qty, unit, aisle, kcal, protein, carbs, fat, fiber) {
@@ -573,7 +751,7 @@
         ]
       },
 
-      // Quick Pantry Fixes (12 UK Gap Fillers — includes Peri-Workout & Micronutrient Options)
+      // Quick Pantry Fixes (12 UK Gap Fillers)
       {
         id: 'fix_whey', name: 'Whey Protein Shake (1 Scoop)', servings: 1, defaultSlot: 'snacks', isPantryFix: true,
         ingredients: [buildIngredient('Whey Protein Powder', 1, 'scoop', 'Cupboards & Grains', 120, 24, 2.1, 2, 0.2)]
@@ -692,8 +870,10 @@
       }
     };
 
+    const foodBank = buildFoodBankFromMeals(meals, []);
+
     return {
-      version: 3,
+      version: 4,
       theme: 'dark',
       profile: {
         weightKg: 58,
@@ -721,6 +901,7 @@
         usdaKey: ''
       },
       targets: { kcal: 3250, protein: 130, carbs: 480, fat: 90, fiber: 35 },
+      foodBank,
       meals,
       logs: {},
       checkins: {},
@@ -738,6 +919,7 @@
     AISLES,
     UNITS,
     MICRO_KEYS,
+    RAW_COOKED_FACTORS,
     UK_COFID_DB,
     NUTRIENT_GUIDE,
     emptyMicros,
@@ -745,10 +927,15 @@
     getNutrientTargets,
     getNutrientBand,
     matchCofidFood,
+    inferUnitWeightHint,
     estimateGramsFromQtyUnit,
+    inferCookedFactor,
+    convertRawCookedGrams,
     scaleCofidNutrients,
     resolveIngredientMicros,
     searchCofid,
+    scaleFoodBankItem,
+    buildFoodBankFromMeals,
     createEmptyWeekPlan,
     getDefaultStarterState
   };
