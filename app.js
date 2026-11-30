@@ -437,11 +437,13 @@
   }
 
   function openModal(id) {
+  document.documentElement.classList.add('modal-open');
   document.body.classList.add('modal-open');
   document.getElementById(id).classList.add('open');
 }
 
 function closeAllModals() {
+  document.documentElement.classList.remove('modal-open');
   document.body.classList.remove('modal-open');
   API.BarcodeScanner.stop();
   const stage = document.getElementById('barcodeStage');
