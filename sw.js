@@ -1,4 +1,4 @@
-const CACHE_NAME = 'macrohub-shell-v7';
+const CACHE_NAME = 'macrohub-shell-v8';
 const SHELL_ASSETS = [
   './',
   './index.html',
@@ -10,10 +10,12 @@ const SHELL_ASSETS = [
   './icon.svg'
 ];
 
+// Install: fetch every file fresh from the server (cache: 'reload' skips the browser's HTTP cache,
+// which GitHub Pages keeps for 10 minutes and which would otherwise put old files into the new cache).
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME)
-      .then((cache) => cache.addAll(SHELL_ASSETS))
+      .then((cache) => cache.addAll(SHELL_ASSETS.map((u) => new Request(u, { cache: 'reload' }))))
       .then(() => self.skipWaiting())
   );
 });
@@ -26,25 +28,20 @@ self.addEventListener('activate', (event) => {
   );
 });
 
+// Network first, so a new version shows on the next open; the cache is the offline fallback.
 self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
-
-  if (url.origin !== self.location.origin) {
-    return;
-  }
+  if (url.origin !== self.location.origin || event.request.method !== 'GET') return;
 
   event.respondWith(
-    caches.match(event.request).then((cached) => {
-      const fetchPromise = fetch(event.request)
-        .then((response) => {
-          if (response && response.status === 200 && response.type === 'basic') {
-            const copy = response.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
-          }
-          return response;
-        })
-        .catch(() => cached);
-      return cached || fetchPromise;
-    })
+    fetch(event.request, { cache: 'no-cache' })
+      .then((response) => {
+        if (response && response.status === 200 && response.type === 'basic') {
+          const copy = response.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
+        }
+        return response;
+      })
+      .catch(() => caches.match(event.request).then((cached) => cached || caches.match('./index.html')))
   );
 });
