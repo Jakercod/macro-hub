@@ -2073,6 +2073,14 @@
     lifeOsTimer = setTimeout(() => lifeOsSync(false), 15000);
   }
   function lifeOsAcceptLink(text) {
+    // The bridge's own /exec address on its own: keep the saved key, fix the address
+    const bare = String(text).trim();
+    if (/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(bare)) {
+      if (!state.lifeos || !state.lifeos.token) return false;
+      state.lifeos = { ...LIFEOS_DEFAULT, ...state.lifeos, url: bare, lastError: '' };
+      saveStateQuiet();
+      return true;
+    }
     const m = String(text).match(/lifeos=([A-Za-z0-9_\-=]+)/);
     const code = m ? m[1] : String(text).trim();
     try {
@@ -2152,7 +2160,7 @@
     document.getElementById('lifeOsLinkInput').value = '';
     if (!lifeOsLinked()) { el.textContent = 'Not linked. In the Life OS logbook use Life OS > Connect MacroHub, then open or paste that link.'; return; }
     const when = L.lastSyncAt ? new Date(L.lastSyncAt).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'not yet';
-    el.textContent = `Linked. Last sync: ${when}.` + (L.dayType && L.targetsDate === getLocalDateStr() ? ` Today is a ${L.dayType.toLowerCase()} day.` : '') + (L.lastError ? ` Last error: ${L.lastError}` : '');
+    el.textContent = (/\/exec$/.test(L.url) ? '' : 'Bridge address looks wrong (not /exec): paste the /exec address into Connection link. ') + `Linked. Last sync: ${when}.` + (L.dayType && L.targetsDate === getLocalDateStr() ? ` Today is a ${L.dayType.toLowerCase()} day.` : '') + (L.lastError ? ` Last error: ${L.lastError}` : '');
   }
   function lifeOsWire() {
     const syncBtn = document.getElementById('btnLifeOsSync');
@@ -2199,8 +2207,10 @@
     updateOnlineBadge();
     renderAll();
     handleIncomingShare();
-    lifeOsFromUrl();
-    if (lifeOsLinked()) lifeOsSync(false);
+    // A link pasted into the address bar of an open MacroHub only changes the #, so listen for it too
+    window.addEventListener('hashchange', lifeOsFromUrl);
+    if (/lifeos=/.test(window.location.hash)) lifeOsFromUrl();
+    else if (lifeOsLinked()) lifeOsSync(false);
     if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
       navigator.serviceWorker.register('./sw.js').catch(() => {});
     }
