@@ -2120,9 +2120,12 @@
       if (changed) renderAll();
       if (showResult) showToast(`Synced ${list.length} days to Life OS`);
     } catch (err) {
-      state.lifeos.lastError = String(err && err.message || err);
+      const msg = String(err && err.message || err);
+      state.lifeos.lastError = /failed to fetch|networkerror|load failed|unexpected token|json/i.test(msg)
+        ? "Couldn't reach the Life OS bridge. Update the bridge, then reconnect from Life OS > Connect MacroHub."
+        : msg;
       saveStateQuiet();
-      if (showResult) showToast(`Life OS sync failed: ${state.lifeos.lastError}`);
+      if (showResult) showToast(state.lifeos.lastError.startsWith("Couldn't") ? state.lifeos.lastError : `Life OS sync failed: ${state.lifeos.lastError}`);
     } finally {
       lifeOsBusy = false;
       renderLifeOsSettings();

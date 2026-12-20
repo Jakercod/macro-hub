@@ -1,4 +1,4 @@
-const CACHE_NAME = 'macrohub-shell-v6';
+const CACHE_NAME = 'macrohub-shell-v7';
 const SHELL_ASSETS = [
   './',
   './index.html',
