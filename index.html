@@ -1177,6 +1177,24 @@
             <input type="password" id="usdaApiKeyInput" class="input" placeholder="Leave blank to use DEMO_KEY" autocomplete="off" />
           </div>
 
+          <h4 class="section-label">Life OS Link</h4>
+          <div class="small muted mb-8" id="lifeOsStatus">Not linked</div>
+          <div class="field">
+            <label for="lifeOsLinkInput">Connection link (from Life OS &gt; Connect MacroHub)</label>
+            <input type="password" id="lifeOsLinkInput" class="input" placeholder="Paste the link here" autocomplete="off" />
+          </div>
+          <div class="switch-row">
+            <div>
+              <strong class="small-strong">Use Life OS calorie targets</strong>
+              <div class="small muted">Training or rest day from your logbook sets today's kcal, protein and fibre</div>
+            </div>
+            <input type="checkbox" id="lifeOsUseTargets" />
+          </div>
+          <div class="flex-gap mb-8">
+            <button type="button" class="btn btn-soft" id="btnLifeOsSync" style="flex:1;">Sync now</button>
+            <button type="button" class="btn btn-ghost" id="btnLifeOsUnlink">Unlink</button>
+          </div>
+
           <h4 class="section-label">Offline Backup &amp; Device Sync</h4>
           <div class="flex-gap mb-8">
             <button type="button" class="btn btn-soft" id="btnExportJson" style="flex:1;">Download JSON Backup</button>

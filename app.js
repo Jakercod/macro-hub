@@ -177,11 +177,13 @@
   }
 
   // ==================== STATE & MIGRATION ====================
+  // Life OS link: url + token of Jake's Life OS bridge (set from the "Connect MacroHub" link)
+  const LIFEOS_DEFAULT = { url: '', token: '', useTargets: true, lastSyncAt: 0, lastError: '', dayType: '', targetsDate: '' };
   function loadState() {
     const def = DB.getDefaultStarterState();
     try {
       const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem('macroHub_v1');
-      if (!raw) return def;
+      if (!raw) return { ...def, lifeos: { ...LIFEOS_DEFAULT } };
       const p = JSON.parse(raw);
       if (!p || typeof p !== 'object') return def;
       const meals = Array.isArray(p.meals) && p.meals.length ? p.meals : def.meals;
@@ -203,7 +205,8 @@
         checkins: p.checkins && typeof p.checkins === 'object' ? p.checkins : {},
         weekPlan: p.weekPlan && typeof p.weekPlan === 'object' ? p.weekPlan : def.weekPlan,
         weekTemplates: Array.isArray(p.weekTemplates) ? p.weekTemplates : def.weekTemplates,
-        shoppingChecked: p.shoppingChecked && typeof p.shoppingChecked === 'object' ? p.shoppingChecked : {}
+        shoppingChecked: p.shoppingChecked && typeof p.shoppingChecked === 'object' ? p.shoppingChecked : {},
+        lifeos: { ...LIFEOS_DEFAULT, ...(p.lifeos && typeof p.lifeos === 'object' ? p.lifeos : {}) }
       };
     } catch (_) { return def; }
   }
@@ -212,6 +215,11 @@
   function saveState() {
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
     catch (_) { showToast('Storage warning: browser localStorage is full'); }
+    if (typeof lifeOsMarkDirty === 'function') lifeOsMarkDirty();
+  }
+  // Saves without queueing a Life OS sync (used by the sync itself)
+  function saveStateQuiet() {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (_) {}
   }
 
   const ui = {
@@ -479,7 +487,7 @@
     const mealTot = computePreLogTotals();
     const dayTot = getDayTotals(ui.activeDate);
     const ci = getDayCheckin(ui.activeDate);
-    const isHockey = DB.isHockeyActivity(ci.activityTag);
+    const isHockey = DB.isHockeyActivity(ci.activityTag) && !lifeOsTargetsActive();
     const t = isHockey ? { ...state.targets, kcal: state.targets.kcal + 175, carbs: state.targets.carbs + 44 } : state.targets;
 
     const after = {
@@ -674,7 +682,7 @@
   function renderToday() {
     const ds = ui.activeDate, isToday = ds === getLocalDateStr();
     const tot = getDayTotals(ds), ci = getDayCheckin(ds);
-    const isHockey = DB.isHockeyActivity(ci.activityTag);
+    const isHockey = DB.isHockeyActivity(ci.activityTag) && !lifeOsTargetsActive();
     const t = isHockey ? { ...state.targets, kcal: state.targets.kcal + 175, carbs: state.targets.carbs + 44 } : state.targets;
 
     document.getElementById('headerGoalTag').textContent = GOAL_LABELS[state.profile.goal] || 'Steady Bulk';
@@ -1993,6 +2001,7 @@
       document.getElementById('aiApiKeyInput').value = state.ai.apiKey || '';
       document.getElementById('aiModelSelect').value = state.ai.model || 'gemini-3.8-flash';
       document.getElementById('usdaApiKeyInput').value = state.ai.usdaKey || '';
+      renderLifeOsSettings();
       document.getElementById('storageStats').textContent = `${state.foodBank.length} Food Bank items · ${state.meals.length} Meals · ${Object.keys(state.logs).length} Days logged`;
       openModal('modalSettings');
     }
@@ -2002,10 +2011,15 @@
       state.supplements = { creatineG: Number(document.getElementById('setSuppCreatine').value) || 5, vitDUg: Number(document.getElementById('setSuppVitD').value) || 25, omega3G: Number(document.getElementById('setSuppOmega3').value) || 1 };
       state.crockery = { plateCm: Number(document.getElementById('calPlateCm').value) || 27, bowlMl: Number(document.getElementById('calBowlMl').value) || 600, shakerMl: Number(document.getElementById('calShakerMl').value) || 700 };
       state.ai = { apiKey: document.getElementById('aiApiKeyInput').value.trim(), model: document.getElementById('aiModelSelect').value, usdaKey: document.getElementById('usdaApiKeyInput').value.trim() };
+      state.lifeos.useTargets = document.getElementById('lifeOsUseTargets').checked;
+      const pasted = document.getElementById('lifeOsLinkInput').value.trim();
+      if (pasted && !lifeOsAcceptLink(pasted)) { showToast('That Life OS link is not valid'); return; }
       saveState(); closeAllModals(); renderAll(); showToast('Settings saved');
+      if (lifeOsLinked()) lifeOsSync(true);
     });
     document.getElementById('btnExportJson').addEventListener('click', () => {
-      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      const exportState = { ...state, lifeos: { ...state.lifeos, token: '' } };
+      const blob = new Blob([JSON.stringify(exportState, null, 2)], { type: 'application/json' });
       const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `macro-hub-backup-${getLocalDateStr()}.json`; a.click();
     });
     document.getElementById('importJsonFile').addEventListener('change', async (e) => {
@@ -2039,6 +2053,131 @@
     window.addEventListener('offline', updateOnlineBadge);
   }
 
+
+  // ==================== LIFE OS LINK ====================
+  // Sends each day's food log to Jake's Life OS logbook (Diet tab) through his own bridge,
+  // and takes the day's calorie target (training or rest day) back. Local data stays the source
+  // of truth: a day is re-sent whole and replaces that day's MacroHub rows in the logbook.
+  var lifeOsDirty = new Set();
+  var lifeOsTimer = null, lifeOsBusy = false;
+
+  function lifeOsLinked() { return !!(state.lifeos && state.lifeos.url && state.lifeos.token); }
+  function lifeOsTargetsActive() {
+    return lifeOsLinked() && state.lifeos.useTargets && state.lifeos.targetsDate === getLocalDateStr();
+  }
+  function lifeOsMarkDirty() {
+    if (!lifeOsDirty || !lifeOsLinked()) return;
+    lifeOsDirty.add(getLocalDateStr());
+    if (ui && ui.activeDate) lifeOsDirty.add(ui.activeDate);
+    clearTimeout(lifeOsTimer);
+    lifeOsTimer = setTimeout(() => lifeOsSync(false), 15000);
+  }
+  function lifeOsAcceptLink(text) {
+    const m = String(text).match(/lifeos=([A-Za-z0-9_\-=]+)/);
+    const code = m ? m[1] : String(text).trim();
+    try {
+      const json = JSON.parse(atob(code.replace(/-/g, '+').replace(/_/g, '/')));
+      if (!json.u || !/^https:\/\/script\.google(usercontent)?\.com\//.test(json.u) || !json.t) return false;
+      state.lifeos = { ...LIFEOS_DEFAULT, ...state.lifeos, url: json.u, token: json.t, lastError: '' };
+      saveStateQuiet();
+      return true;
+    } catch (_) { return false; }
+  }
+  function lifeOsEntryRows(ds) {
+    return getDayLog(ds).map(e => ({
+      time: e.timeEaten || '12:00', meal: e.slot || 'Snacks', food: e.name,
+      amount: (Number(e.mult) && Number(e.mult) !== 1) ? `${round2(Number(e.mult))} x serving` : '',
+      kcal: Number(e.kcal) || 0, protein: Number(e.protein) || 0, carbs: Number(e.carbs) || 0,
+      fat: Number(e.fat) || 0, fibre: Number(e.fiber) || 0
+    }));
+  }
+  async function lifeOsSync(showResult) {
+    if (!lifeOsLinked() || lifeOsBusy) return;
+    if (!navigator.onLine) { if (showResult) showToast('Offline: Life OS will sync when you are back online'); return; }
+    lifeOsBusy = true;
+    const today = getLocalDateStr();
+    const days = new Set([today, shiftDate(today, -1), ...lifeOsDirty]);
+    const list = [...days].sort().slice(-7);
+    const ops = list.map(ds => {
+      const op = { op: 'diet', uid: `mh-${ds}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, date: ds, rows: lifeOsEntryRows(ds) };
+      const w = Number(getDayCheckin(ds).weightKg);
+      if (w >= 30) op.weightKg = w;
+      return op;
+    });
+    try {
+      const res = await fetch(state.lifeos.url, {
+        method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ token: state.lifeos.token, client: 'macrohub', want: 'dietTargets', ops })
+      });
+      const data = await res.json();
+      if (!data.ok) throw new Error(data.error === 'bad token' ? 'The bridge refused the key: reconnect from Life OS > Connect MacroHub' : (data.error || 'Bridge error'));
+      const failed = (data.results || []).filter(r => !r.ok);
+      if (failed.length) throw new Error(failed[0].error || 'A day did not save');
+      list.forEach(ds => lifeOsDirty.delete(ds));
+      state.lifeos.lastSyncAt = Date.now(); state.lifeos.lastError = '';
+      const changed = lifeOsApplyTargets(data.dietTargets);
+      saveStateQuiet();
+      if (changed) renderAll();
+      if (showResult) showToast(`Synced ${list.length} days to Life OS`);
+    } catch (err) {
+      state.lifeos.lastError = String(err && err.message || err);
+      saveStateQuiet();
+      if (showResult) showToast(`Life OS sync failed: ${state.lifeos.lastError}`);
+    } finally {
+      lifeOsBusy = false;
+      renderLifeOsSettings();
+    }
+  }
+  function lifeOsApplyTargets(t) {
+    const today = getLocalDateStr();
+    const day = t && t.days && t.days[today];
+    if (!day) return false;
+    state.lifeos.dayType = day.dayType; state.lifeos.targetsDate = today;
+    if (!state.lifeos.useTargets) return false;
+    const before = JSON.stringify(state.targets);
+    const kcal = Math.round(Number(day.kcal)), protein = Math.round(Number(t.protein) || state.targets.protein);
+    const fat = Number(state.targets.fat) || Math.round(kcal * 0.25 / 9);
+    state.targets = { ...state.targets, kcal, protein, fiber: Math.round(Number(t.fibre) || state.targets.fiber),
+      carbs: Math.max(0, Math.round((kcal - protein * 4 - fat * 9) / 4)) };
+    return JSON.stringify(state.targets) !== before;
+  }
+  function renderLifeOsSettings() {
+    const el = document.getElementById('lifeOsStatus');
+    if (!el) return;
+    const L = state.lifeos;
+    document.getElementById('lifeOsUseTargets').checked = !!L.useTargets;
+    document.getElementById('lifeOsLinkInput').value = '';
+    if (!lifeOsLinked()) { el.textContent = 'Not linked. In the Life OS logbook use Life OS > Connect MacroHub, then open or paste that link.'; return; }
+    const when = L.lastSyncAt ? new Date(L.lastSyncAt).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'not yet';
+    el.textContent = `Linked. Last sync: ${when}.` + (L.dayType && L.targetsDate === getLocalDateStr() ? ` Today is a ${L.dayType.toLowerCase()} day.` : '') + (L.lastError ? ` Last error: ${L.lastError}` : '');
+  }
+  function lifeOsWire() {
+    const syncBtn = document.getElementById('btnLifeOsSync');
+    if (syncBtn) syncBtn.addEventListener('click', () => {
+      const pasted = document.getElementById('lifeOsLinkInput').value.trim();
+      if (pasted && !lifeOsAcceptLink(pasted)) { showToast('That Life OS link is not valid'); return; }
+      if (!lifeOsLinked()) { showToast('Link Life OS first'); return; }
+      lifeOsSync(true);
+    });
+    const unlink = document.getElementById('btnLifeOsUnlink');
+    if (unlink) unlink.addEventListener('click', () => {
+      state.lifeos = { ...LIFEOS_DEFAULT }; saveStateQuiet(); renderLifeOsSettings(); renderAll(); showToast('Life OS unlinked');
+    });
+    window.addEventListener('online', () => lifeOsSync(false));
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden' && lifeOsDirty.size) lifeOsSync(false);
+      if (document.visibilityState === 'visible' && lifeOsLinked() && state.lifeos.targetsDate !== getLocalDateStr()) lifeOsSync(false);
+    });
+  }
+  function lifeOsFromUrl() {
+    const m = window.location.hash.match(/lifeos=([A-Za-z0-9_\-=]+)/);
+    if (!m) return;
+    const ok = lifeOsAcceptLink(m[1]);
+    window.history.replaceState({}, document.title, window.location.pathname + window.location.search);
+    showToast(ok ? 'Linked to Life OS. Syncing your food log...' : 'That Life OS link is not valid');
+    if (ok) lifeOsSync(true);
+  }
+
   // ==================== BOOT & ANDROID SHARE TARGET HANDLER ====================
   function handleIncomingShare() {
     const params = new URLSearchParams(window.location.search);
@@ -2053,9 +2192,12 @@
     const aisleHtml = DB.AISLES.map(a => `<option value="${a}">${a}</option>`).join('');
     ['fbAisle', 'ocrAisle'].forEach(id => { const el = document.getElementById(id); if (el) el.innerHTML = aisleHtml; });
     wireEvents();
+    lifeOsWire();
     updateOnlineBadge();
     renderAll();
     handleIncomingShare();
+    lifeOsFromUrl();
+    if (lifeOsLinked()) lifeOsSync(false);
     if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
       navigator.serviceWorker.register('./sw.js').catch(() => {});
     }
